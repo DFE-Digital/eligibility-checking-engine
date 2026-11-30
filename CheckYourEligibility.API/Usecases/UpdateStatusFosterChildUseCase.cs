@@ -1,7 +1,7 @@
-﻿using FluentValidation;
+﻿using CheckYourEligibility.API.Boundary.Responses;
 using CheckYourEligibility.API.Domain.Constants.ErrorMessages;
-using CheckYourEligibility.API.Boundary.Responses;
 using CheckYourEligibility.API.Gateways.Interfaces;
+using FluentValidation;
 
 namespace CheckYourEligibility.API.UseCases;
 
@@ -22,6 +22,12 @@ public class UpdateStatusFosterChildUseCase : IUpdateStatusFosterChildUseCase
     public async Task<FosterChildResponse> Execute(Guid fosterChildId, int localAuthorityId, string status)
     {
         if (fosterChildId == Guid.Empty) throw new ValidationException(FosterFamilyValidationMessages.FosterChildId);
+
+        var fosterChild = await _gateway.GetFosterChild(fosterChildId, localAuthorityId);
+        if (fosterChild.Status == status)
+        {
+            throw new ValidationException($"Foster child is already {status}");
+        }
 
         return await _gateway.UpdateStatusFosterChild(fosterChildId, localAuthorityId, status);
     }

@@ -30,20 +30,40 @@ describe("Archive and restore foster child", () => {
 
           cy.apiRequest(
             "PATCH",
-            `/foster-family/child/restore/${fosterChildId}`,
+            `/foster-family/child/archive/${fosterChildId}`,
             null,
             token,
-          ).then((restoreResponse) => {
-            expect(restoreResponse.status).to.eq(200);
-            expect(restoreResponse.body.status).to.eq("Active");
+            false,
+          ).then((repeatArchiveResponse) => {
+            expect(repeatArchiveResponse.status).to.eq(400);
 
             cy.apiRequest(
-              "DELETE",
-              `/foster-family/${fosterCarerId}`,
+              "PATCH",
+              `/foster-family/child/restore/${fosterChildId}`,
               null,
               token,
-            ).then((deleteResponse) => {
-              expect(deleteResponse.status).to.eq(204);
+            ).then((restoreResponse) => {
+              expect(restoreResponse.status).to.eq(200);
+              expect(restoreResponse.body.status).to.eq("Active");
+
+              cy.apiRequest(
+                "PATCH",
+                `/foster-family/child/restore/${fosterChildId}`,
+                null,
+                token,
+                false,
+              ).then((repeatRestoreResponse) => {
+                expect(repeatRestoreResponse.status).to.eq(400);
+
+                cy.apiRequest(
+                  "DELETE",
+                  `/foster-family/${fosterCarerId}`,
+                  null,
+                  token,
+                ).then((deleteResponse) => {
+                  expect(deleteResponse.status).to.eq(204);
+                });
+              });
             });
           });
         });
