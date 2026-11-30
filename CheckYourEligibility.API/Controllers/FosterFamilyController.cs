@@ -457,6 +457,10 @@ public class FosterFamilyController : BaseController
         {
             return NotFound(new ErrorResponse { Errors = [new Error { Title = "Foster child not found", Status = StatusCodes.Status404NotFound, Detail = ex.Message }] });
         }
+        catch (FluentValidation.ValidationException ex)
+        {
+            return BadRequest(new ErrorResponse { Errors = [new Error { Status = StatusCodes.Status400BadRequest, Title = ex.Message }] });
+        }
         catch (ValidationException ex)
         {
             return BadRequest(new ErrorResponse { Errors = [new Error { Status = StatusCodes.Status400BadRequest, Title = ex.Message }] });
@@ -464,7 +468,7 @@ public class FosterFamilyController : BaseController
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error archiving foster child");
-            return BadRequest(new ErrorResponse { Errors = [new Error { Status = StatusCodes.Status500InternalServerError, Title = ex.Message }] });
+            return Problem();
         }
 
     }
@@ -490,14 +494,18 @@ public class FosterFamilyController : BaseController
         {
             return NotFound(new ErrorResponse { Errors = [new Error { Title = "Foster child not found", Status = StatusCodes.Status404NotFound, Detail = ex.Message }] });
         }
+        catch (FluentValidation.ValidationException ex)
+        {
+            return BadRequest(new ErrorResponse { Errors = [new Error { Status = StatusCodes.Status400BadRequest, Title = ex.Message }] });
+        }
         catch (ValidationException ex)
         {
-            return BadRequest(new ErrorResponse { Errors = [new Error { Status = StatusCodes.Status500InternalServerError, Title = ex.Message }] });
+            return BadRequest(new ErrorResponse { Errors = [new Error { Status = StatusCodes.Status400BadRequest, Title = ex.Message }] });
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error restoring foster child");
-            return BadRequest(new ErrorResponse { Errors = [new Error { Status = StatusCodes.Status500InternalServerError, Title = ex.Message }] });
+            return Problem();
         }
     }
     [ProducesResponseType(typeof(FosterChildResponse), (int)HttpStatusCode.OK)]
