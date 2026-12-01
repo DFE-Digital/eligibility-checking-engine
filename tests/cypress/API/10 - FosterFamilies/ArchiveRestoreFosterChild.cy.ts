@@ -30,7 +30,7 @@ describe("Archive and restore foster child", () => {
 
           cy.apiRequest(
             "PATCH",
-            `/foster-family/child/${fosterChildId}/restore`,
+            `/foster-family/child/${fosterChildId}/archive`,
             null,
             token,
             false,
