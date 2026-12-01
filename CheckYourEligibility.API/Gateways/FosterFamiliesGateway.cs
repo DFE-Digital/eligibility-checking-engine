@@ -548,6 +548,7 @@ public class FosterFamiliesGateway : IFosterFamilies
         if (fosterChild is null) { throw new NotFoundException($"Foster child {fosterChildId} not found"); }
 
         fosterChild.Status = status;
+        fosterChild.Updated = DateTime.UtcNow;
 
         await _db.SaveChangesAsync();
         return await GetFosterChild(fosterChild.FosterChildId, localAuthorityId, false);
