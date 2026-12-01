@@ -21,7 +21,7 @@ describe("Archive and restore foster child", () => {
 
         cy.apiRequest(
           "PATCH",
-          `/foster-family/child/archive/${fosterChildId}`,
+          `/foster-family/child/${fosterChildId}/archive`,
           null,
           token,
         ).then((archiveResponse) => {
@@ -30,7 +30,7 @@ describe("Archive and restore foster child", () => {
 
           cy.apiRequest(
             "PATCH",
-            `/foster-family/child/archive/${fosterChildId}`,
+            `/foster-family/child/${fosterChildId}/archive`,
             null,
             token,
             false,
@@ -39,7 +39,7 @@ describe("Archive and restore foster child", () => {
 
             cy.apiRequest(
               "PATCH",
-              `/foster-family/child/restore/${fosterChildId}`,
+              `/foster-family/child/${fosterChildId}/restore`,
               null,
               token,
             ).then((restoreResponse) => {
@@ -48,7 +48,7 @@ describe("Archive and restore foster child", () => {
 
               cy.apiRequest(
                 "PATCH",
-                `/foster-family/child/restore/${fosterChildId}`,
+                `/foster-family/child/${fosterChildId}/restore`,
                 null,
                 token,
                 false,
@@ -78,7 +78,7 @@ describe("Archive and restore foster child", () => {
     ).then((token) => {
       cy.apiRequest(
         "PATCH",
-        `/foster-family/child/archive/${crypto.randomUUID()}`,
+        `/foster-family/child/${crypto.randomUUID()}/archive`,
         null,
         token,
         false,
@@ -95,7 +95,7 @@ describe("Archive and restore foster child", () => {
     ).then((token) => {
       cy.apiRequest(
         "PATCH",
-        `/foster-family/child/restore/${crypto.randomUUID()}`,
+        `/foster-family/child/${crypto.randomUUID()}/restore`,
         null,
         token,
         false,

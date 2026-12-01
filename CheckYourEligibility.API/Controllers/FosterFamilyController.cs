@@ -439,7 +439,7 @@ public class FosterFamilyController : BaseController
     [ProducesResponseType(typeof(ErrorResponse), (int)HttpStatusCode.BadRequest)]
     [ProducesResponseType(typeof(ErrorResponse), (int)HttpStatusCode.NotFound)]
     [Consumes("application/json", "application/vnd.api+json;version=1.0")]
-    [HttpPatch("/foster-family/child/archive/{fosterChildId}")]
+    [HttpPatch("/foster-family/child/{fosterChildId}/archive")]
     [Authorize(Policy = PolicyNames.RequireLaOrMatOrSchoolScope)]
     public async Task<ActionResult> ArchiveFosterChild(Guid fosterChildId)
     {
@@ -476,7 +476,7 @@ public class FosterFamilyController : BaseController
     [ProducesResponseType(typeof(ErrorResponse), (int)HttpStatusCode.BadRequest)]
     [ProducesResponseType(typeof(ErrorResponse), (int)HttpStatusCode.NotFound)]
     [Consumes("application/json", "application/vnd.api+json;version=1.0")]
-    [HttpPatch("/foster-family/child/restore/{fosterChildId}")]
+    [HttpPatch("/foster-family/child/{fosterChildId}/restore")]
     [Authorize(Policy = PolicyNames.RequireLaOrMatOrSchoolScope)]
     public async Task<ActionResult> RestoreFosterChild(Guid fosterChildId)
     {
