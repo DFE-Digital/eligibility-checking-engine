@@ -85,7 +85,7 @@ public class WorkingFamiliesCorrectionController : ControllerBase
             return TechnicalError(
                 ex,
                 StatusCodes.Status409Conflict,
-                "inconsistent_record");
+                GetCorrectionDataErrorCode(ex));
         }
         catch (OperationCanceledException)
             when (cancellationToken.IsCancellationRequested)
@@ -290,18 +290,25 @@ public class WorkingFamiliesCorrectionController : ControllerBase
                 "An error occurred - a record update conflict was detected - please try again");
         }
 
-        if (exception is WorkingFamiliesCorrectionDataException)
+        if (exception is WorkingFamiliesCorrectionDataException dataException)
         {
             return UpdateTechnicalError(
-                exception,
+                dataException,
                 StatusCodes.Status409Conflict,
-                "inconsistent_record");
+                GetCorrectionDataErrorCode(dataException));
         }
 
         return UpdateTechnicalError(
             exception,
             StatusCodes.Status500InternalServerError,
             "technical_error");
+    }
+
+    private static string GetCorrectionDataErrorCode(WorkingFamiliesCorrectionDataException exception)
+    {
+        return exception is WorkingFamiliesCorrectionAmbiguousEventException
+            ? "ambiguous_latest_event"
+            : "inconsistent_record";
     }
 
     private ObjectResult UpdateTechnicalError(
