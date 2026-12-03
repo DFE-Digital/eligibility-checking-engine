@@ -182,14 +182,21 @@ public class WorkingFamiliesCorrectionGatewayTests
             .ThrowAsync<WorkingFamiliesCorrectionDataException>();
     }
 
-    [Test]
-    public async Task Lookup_rejects_events_with_tied_latest_submission_dates()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Lookup_and_save_reject_latest_events_when_creation_timestamps_do_not_break_the_tie(
+        bool populateCreationTimestamps)
     {
         var firstEvent = CreateEvent("First", new DateTime(2025, 2, 1));
         firstEvent.EventDateTime = new DateTime(2025, 2, 2);
 
         var secondEvent = CreateEvent("Second", new DateTime(2025, 2, 1));
         secondEvent.EventDateTime = new DateTime(2025, 2, 3);
+
+        if (populateCreationTimestamps)
+        {
+            firstEvent.CreatedDateTime = secondEvent.CreatedDateTime = new DateTime(2025, 2, 4);
+        }
 
         await using (var setupContext = SqlServerFixture.CreateContext())
         {
@@ -202,18 +209,29 @@ public class WorkingFamiliesCorrectionGatewayTests
         await using var lookupContext = SqlServerFixture.CreateContext();
         var gateway = new WorkingFamiliesCorrectionGateway(lookupContext);
 
-        Func<Task> act = () =>
+        Func<Task> lookup = () =>
             gateway.GetByEligibilityCode(EligibilityCode);
+        Func<Task> save = () => gateway.UpdateCarer(
+            EligibilityCode,
+            new WorkingFamiliesAdultCorrectionRequest { ExpectedVersion = "v1.before-tie" });
 
-        await act.Should()
-            .ThrowAsync<WorkingFamiliesCorrectionDataException>();
+        await lookup.Should().ThrowAsync<WorkingFamiliesCorrectionAmbiguousEventException>();
+        await save.Should().ThrowAsync<WorkingFamiliesCorrectionAmbiguousEventException>();
     }
 
-    [Test]
-    public async Task Carer_correction_updates_both_records_and_preserves_other_data()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Carer_correction_updates_both_records_and_preserves_other_data(
+        bool tieOnSubmissionDate)
     {
-        var olderEvent = CreateEvent("Older", new DateTime(2025, 1, 1));
-        var latestEvent = CreateEvent("Latest", new DateTime(2025, 2, 1));
+        var latestSubmissionDate = new DateTime(2025, 2, 1);
+        var olderSubmissionDate = tieOnSubmissionDate
+            ? latestSubmissionDate
+            : new DateTime(2025, 1, 1);
+        var olderEvent = CreateEvent("Older", olderSubmissionDate);
+        var latestEvent = CreateEvent("Latest", latestSubmissionDate);
+        olderEvent.CreatedDateTime = latestSubmissionDate.AddDays(tieOnSubmissionDate ? 1 : 3);
+        latestEvent.CreatedDateTime = latestSubmissionDate.AddDays(2);
 
         // Existing partner details must survive a carer correction.
         latestEvent.PartnerFirstName = "Pat";
@@ -253,6 +271,7 @@ public class WorkingFamiliesCorrectionGatewayTests
 
         var original = await gateway.GetByEligibilityCode(EligibilityCode);
         original.Should().NotBeNull();
+        original!.LatestEventId.Should().Be(latestEvent.WorkingFamiliesEventID);
 
         var request = new WorkingFamiliesAdultCorrectionRequest
         {
@@ -266,7 +285,8 @@ public class WorkingFamiliesCorrectionGatewayTests
         var result = await gateway.UpdateCarer(EligibilityCode, request);
 
         result.Should().NotBeNull();
-        result!.Carer.FirstName.Should().Be("Morgan");
+        result!.LatestEventId.Should().Be(original.LatestEventId);
+        result.Carer.FirstName.Should().Be("Morgan");
         result.Carer.LastName.Should().Be("Corrected");
         result.Carer.DateOfBirth.Should().Be(new DateTime(1987, 4, 12));
         result.Carer.NationalInsuranceNumber.Should().Be("AB654321D");
