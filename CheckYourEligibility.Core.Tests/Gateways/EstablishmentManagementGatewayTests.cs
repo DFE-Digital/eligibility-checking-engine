@@ -54,7 +54,7 @@ public class EstablishmentManagementGatewayTests : TestBase
     public async Task Given_Search_With_Urn_Should_Return_Expected_Result()
     {
         // Arrange
-        var establishment = _fixture.Create<Domain.Establishment>();
+        var establishment = _fixture.Create<Establishment>();
 
         establishment.EstablishmentID = 12345;
 
@@ -80,7 +80,7 @@ public class EstablishmentManagementGatewayTests : TestBase
     public async Task Given_Search_With_Name_Should_Return_Expected_Result()
     {
         // Arrange
-        var establishment = _fixture.Create<Domain.Establishment>();
+        var establishment = _fixture.Create<Establishment>();
 
         establishment.EstablishmentName = "Test School";
 
@@ -107,7 +107,7 @@ public class EstablishmentManagementGatewayTests : TestBase
     public async Task Given_Search_With_Type_Should_Return_Expected_Result()
     {
         // Arrange
-        var establishment = _fixture.Create<Domain.Establishment>();
+        var establishment = _fixture.Create<Establishment>();
 
         establishment.Type = "Academy";
 
@@ -134,7 +134,7 @@ public class EstablishmentManagementGatewayTests : TestBase
     public async Task Given_Search_Should_Return_Paging_Information()
     {
         // Arrange
-        var establishments = _fixture.CreateMany<Domain.Establishment>(15);
+        var establishments = _fixture.CreateMany<Establishment>(15);
 
         _fakeInMemoryDb.Establishments.AddRange(establishments);
 
@@ -172,7 +172,7 @@ public class EstablishmentManagementGatewayTests : TestBase
 
         _fakeInMemoryDb.LocalAuthorities.Add(authority);
 
-        var establishment = _fixture.Create<Domain.Establishment>();
+        var establishment = _fixture.Create<Establishment>();
 
         establishment.LocalAuthority = authority;
 

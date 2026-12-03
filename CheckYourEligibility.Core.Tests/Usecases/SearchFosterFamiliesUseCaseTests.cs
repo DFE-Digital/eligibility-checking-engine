@@ -1,11 +1,12 @@
-using System.ComponentModel.DataAnnotations;
 using CheckYourEligibility.Core.Boundary.Requests;
 using CheckYourEligibility.Core.Boundary.Responses;
+using CheckYourEligibility.Core.Domain.Constants;
 using CheckYourEligibility.Core.Domain.Constants.ErrorMessages;
 using CheckYourEligibility.Core.Gateways.Interfaces;
 using CheckYourEligibility.Core.UseCases;
 using FluentAssertions;
 using Moq;
+using System.ComponentModel.DataAnnotations;
 
 namespace CheckYourEligibility.Core.Tests.UseCases;
 
@@ -26,7 +27,7 @@ public class SearchFosterFamiliesUseCaseTests
     public async Task Execute_ShouldThrowArgumentNullException_WhenRequestIsNull()
     {
         // Arrange
-        
+
         // Act
         var act = () => _sut.Execute(null!, 1);
 
@@ -159,6 +160,35 @@ public class SearchFosterFamiliesUseCaseTests
         // Assert
         _gateway.Verify(
             x => x.SearchFosterFamilies(123, request),
+            Times.Once);
+    }
+
+    [Test]
+    public async Task Execute_ShouldTrimStatusBeforeCallingGateway()
+    {
+        // Arrange
+        var request = new FosterFamiliesSearchRequest
+        {
+            PageNumber = 1,
+            PageSize = 10,
+            Status = "  Active  "
+        };
+
+        _gateway
+            .Setup(x => x.SearchFosterFamilies(
+                123,
+                It.Is<FosterFamiliesSearchRequest>(r => r.Status == FosterFamily.Status.Active)))
+            .ReturnsAsync(new FosterFamiliesSearchResponse());
+
+        // Act
+        await _sut.Execute(request, 123);
+
+        // Assert
+        request.Status.Should().Be(FosterFamily.Status.Active);
+        _gateway.Verify(
+            x => x.SearchFosterFamilies(
+                123,
+                It.Is<FosterFamiliesSearchRequest>(r => r.Status == FosterFamily.Status.Active)),
             Times.Once);
     }
 

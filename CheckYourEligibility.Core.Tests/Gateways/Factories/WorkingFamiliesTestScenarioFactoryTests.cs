@@ -11,7 +11,7 @@ public class WorkingFamiliesTestScenarioFactoryTests
 {
     private static readonly DateTime CheckDate = new(2026, 9, 7);
     private static readonly Term CurrentTerm =
-        new(Domain.Enums.WorkingFamilies.TermName.Autumn, new DateTime(2026, 9, 1), new DateTime(2026, 12, 31));
+        new(Core.Domain.Enums.WorkingFamilies.TermName.Autumn, new DateTime(2026, 9, 1), new DateTime(2026, 12, 31));
 
     private readonly TestDataConfiguration _configuration = new();
     private WorkingFamiliesTestScenarioFactory _sut = null!;
@@ -81,7 +81,7 @@ public class WorkingFamiliesTestScenarioFactoryTests
     public void GenerateTestScenarioInternalSide_CannotBeUsedYet_StartsAfterCurrentTerm()
     {
         var result = _sut.GenerateTestScenarioInternalSide(CreateCheckData("70000000000"), CheckDate);
-      
+
         Assert.That(result!.ValidityStartDate, Is.EqualTo(CurrentTerm.StartDate.AddDays(15)));
         Assert.That(result.ValidityEndDate, Is.EqualTo(CheckDate.AddMonths(3)));
     }
@@ -247,9 +247,9 @@ public class WorkingFamiliesTestScenarioFactoryTests
 
     private static DateTime GetCurrentTermEndDate(Term currentTerm) => currentTerm.Name switch
     {
-        Domain.Enums.WorkingFamilies.TermName.Spring => new DateTime(currentTerm.StartDate.Year, 3, 31),
-        Domain.Enums.WorkingFamilies.TermName.Summer => new DateTime(currentTerm.StartDate.Year, 8, 31),
-        Domain.Enums.WorkingFamilies.TermName.Autumn => new DateTime(currentTerm.StartDate.Year, 12, 31),
+        Core.Domain.Enums.WorkingFamilies.TermName.Spring => new DateTime(currentTerm.StartDate.Year, 3, 31),
+        Core.Domain.Enums.WorkingFamilies.TermName.Summer => new DateTime(currentTerm.StartDate.Year, 8, 31),
+        Core.Domain.Enums.WorkingFamilies.TermName.Autumn => new DateTime(currentTerm.StartDate.Year, 12, 31),
         _ => throw new InvalidOperationException()
     };
     #endregion

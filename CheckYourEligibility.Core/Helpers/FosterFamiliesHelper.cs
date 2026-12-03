@@ -1,5 +1,6 @@
 using CheckYourEligibility.Core.Boundary.Requests;
 using CheckYourEligibility.Core.Domain;
+using CheckYourEligibility.Core.Domain.Constants;
 
 namespace CheckYourEligibility.Core.Helpers
 {
@@ -51,7 +52,7 @@ namespace CheckYourEligibility.Core.Helpers
 
                 SubmissionDate = submissionDate,
 
-                Status = "Active",
+                Status = FosterFamily.Status.Active,
                 Created = DateTime.UtcNow,
                 Updated = DateTime.UtcNow
             };

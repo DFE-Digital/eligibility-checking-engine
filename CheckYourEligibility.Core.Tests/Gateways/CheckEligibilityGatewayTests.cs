@@ -313,7 +313,7 @@ public class CheckEligibilityGatewayTests : TestBase
             CheckEligibilityType.None);
 
         var status = result.Item1;
-        var tier = result.Item2;        
+        var tier = result.Item2;
 
         // Assert
         status.ToString().Should().Be(item.Status.ToString());
@@ -609,19 +609,19 @@ public class CheckEligibilityGatewayTests : TestBase
         act.Should().ThrowExactlyAsync<ValidationException>();
     }
 
-    [TestCase(CheckEligibilityType.FreeSchoolMeals,"api-user", "process-bulk-fsm-api-eligibility-queue")]
-    [TestCase(CheckEligibilityType.FreeSchoolMeals,"free-school-meals-admin", "process-bulk-fsm-frontend-eligibility-queue")]
+    [TestCase(CheckEligibilityType.FreeSchoolMeals, "api-user", "process-bulk-fsm-api-eligibility-queue")]
+    [TestCase(CheckEligibilityType.FreeSchoolMeals, "free-school-meals-admin", "process-bulk-fsm-frontend-eligibility-queue")]
     [TestCase(CheckEligibilityType.TwoYearOffer, "childcare-admin", "process-bulk-eligibility-queue")]
     [TestCase(CheckEligibilityType.WorkingFamilies, "childcare-admin", "process-bulk-wf-eligibility-queue")]
     public void GetBulkQueueName_Should_Return_Correct_QueueName(CheckEligibilityType type, string source, string queueName)
     {
 
         // Arrange
-          var method = _sut.GetType().GetMethod("GetBulkQueueName",
-            BindingFlags.NonPublic | BindingFlags.Instance);
+        var method = _sut.GetType().GetMethod("GetBulkQueueName",
+          BindingFlags.NonPublic | BindingFlags.Instance);
 
         // Act
-        var result = method!.Invoke(_sut,new object[] { type, source });
+        var result = method!.Invoke(_sut, new object[] { type, source });
 
         // Assert
         Assert.That(result, Is.EqualTo(queueName));

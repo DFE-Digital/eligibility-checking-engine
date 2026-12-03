@@ -39,6 +39,7 @@ describe("Update Foster Child - happy paths", () => {
             ).then((response) => {
 
               expect(response.status).to.eq(200);
+              expect(response.body.status).to.eq("Active");
 
               expect(response.body.fosterChildId).to.eq(fosterChildId);
 
@@ -46,7 +47,7 @@ describe("Update Foster Child - happy paths", () => {
                 "Updated Tom Updated Smith",
               );
 
-              expect(response.body.postCode).to.eq("AB1 2CD");
+              expect(response.body.postCode).to.eq("M1 1AA");
 
               // clean up
           cy.apiRequest(

@@ -1,5 +1,8 @@
-using CheckYourEligibility.Core.Boundary.Responses;
 using CheckYourEligibility.API.Controllers;
+using CheckYourEligibility.Core.Boundary.Requests;
+using CheckYourEligibility.Core.Boundary.Responses;
+using CheckYourEligibility.Core.Domain.Constants;
+using CheckYourEligibility.Core.Domain.Exceptions;
 using CheckYourEligibility.Core.Gateways.Interfaces;
 using CheckYourEligibility.Core.UseCases;
 using FluentAssertions;
@@ -8,9 +11,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Moq;
-using System.Security.Claims;
-using CheckYourEligibility.Core.Boundary.Requests;
-using CheckYourEligibility.Core.Domain.Exceptions;
 
 namespace CheckYourEligibility.API.Tests.Controllers;
 
@@ -29,6 +29,7 @@ public class FosterFamilyControllerTests : ControllerTestBase
     private Mock<IReconfirmFosterChildUseCase> _mockReconfirmFosterChild = null!;
     private Mock<IPreviewReconfirmFosterChildUseCase> _mockPreviewReconfirmFosterChild = null!;
     private Mock<IDeleteFosterChildUseCase> _mockDeleteFosterChild = null!;
+    private Mock<IUpdateStatusFosterChildUseCase> _mockUpdateStatusFosterChild = null!;
     private Mock<IAudit> _mockAudit = null!;
     private Mock<ILogger<FosterFamilyController>> _mockLogger = null!;
 
@@ -53,6 +54,7 @@ public class FosterFamilyControllerTests : ControllerTestBase
         _mockReconfirmFosterChild = new Mock<IReconfirmFosterChildUseCase>(MockBehavior.Strict);
         _mockPreviewReconfirmFosterChild = new Mock<IPreviewReconfirmFosterChildUseCase>(MockBehavior.Strict);
         _mockDeleteFosterChild = new Mock<IDeleteFosterChildUseCase>(MockBehavior.Strict);
+        _mockUpdateStatusFosterChild = new Mock<IUpdateStatusFosterChildUseCase>(MockBehavior.Strict);
         _mockAudit = new Mock<IAudit>(MockBehavior.Strict);
         _mockLogger = new Mock<ILogger<FosterFamilyController>>();
 
@@ -81,6 +83,7 @@ public class FosterFamilyControllerTests : ControllerTestBase
             _mockReconfirmFosterChild.Object,
             _mockPreviewReconfirmFosterChild.Object,
             _mockDeleteFosterChild.Object,
+            _mockUpdateStatusFosterChild.Object,
             _mockAudit.Object);
     }
 
@@ -100,6 +103,7 @@ public class FosterFamilyControllerTests : ControllerTestBase
         _mockReconfirmFosterChild.VerifyAll();
         _mockPreviewReconfirmFosterChild.VerifyAll();
         _mockDeleteFosterChild.VerifyAll();
+        _mockUpdateStatusFosterChild.VerifyAll();
     }
 
     [Test]
@@ -462,7 +466,7 @@ public class FosterFamilyControllerTests : ControllerTestBase
             ChildFirstName = "Tom",
             ChildLastName = "Smith",
             ChildDateOfBirth = new DateTime(2022, 1, 1),
-            ChildPostCode = "AB1 2CD",
+            ChildPostCode = "SW1A 1AA",
             SubmissionDate = submissionDate
         };
 
@@ -664,7 +668,7 @@ public class FosterFamilyControllerTests : ControllerTestBase
                 ChildFirstName = "Tom",
                 ChildLastName = "Smith",
                 ChildDateOfBirth = new DateTime(2022, 1, 1),
-                ChildPostCode = "AB1 2CD"
+                ChildPostCode = "SW1A 1AA"
             }
         };
 
@@ -962,6 +966,74 @@ public class FosterFamilyControllerTests : ControllerTestBase
 
         returned.TotalNumberOfRecords.Should().Be(0);
         returned.Data.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task ArchiveFosterChild_Returns_Ok_With_Archived_Status()
+    {
+        var fosterChildId = Guid.NewGuid();
+        SetupControllerWithLocalAuthorityIds(_sut, [201]);
+
+        var response = new FosterChildResponse { Status = FosterFamily.Status.Archived };
+        _mockUpdateStatusFosterChild
+            .Setup(x => x.Execute(fosterChildId, 201, FosterFamily.Status.Archived))
+            .ReturnsAsync(response);
+
+        var result = await _sut.ArchiveFosterChild(fosterChildId);
+
+        result.Should().BeOfType<ObjectResult>();
+        var objectResult = (ObjectResult)result;
+        objectResult.StatusCode.Should().Be(StatusCodes.Status200OK);
+        objectResult.Value.Should().BeSameAs(response);
+    }
+
+    [Test]
+    public async Task ArchiveFosterChild_Returns_NotFound_When_Child_Does_Not_Exist()
+    {
+        var fosterChildId = Guid.NewGuid();
+        SetupControllerWithLocalAuthorityIds(_sut, [201]);
+
+        _mockUpdateStatusFosterChild
+            .Setup(x => x.Execute(fosterChildId, 201, FosterFamily.Status.Archived))
+            .ThrowsAsync(new NotFoundException("Foster child not found"));
+
+        var result = await _sut.ArchiveFosterChild(fosterChildId);
+
+        result.Should().BeOfType<NotFoundObjectResult>();
+    }
+
+    [Test]
+    public async Task RestoreFosterChild_Returns_Ok_With_Active_Status()
+    {
+        var fosterChildId = Guid.NewGuid();
+        SetupControllerWithLocalAuthorityIds(_sut, [201]);
+
+        var response = new FosterChildResponse { Status = FosterFamily.Status.Active };
+        _mockUpdateStatusFosterChild
+            .Setup(x => x.Execute(fosterChildId, 201, FosterFamily.Status.Active))
+            .ReturnsAsync(response);
+
+        var result = await _sut.RestoreFosterChild(fosterChildId);
+
+        result.Should().BeOfType<ObjectResult>();
+        var objectResult = (ObjectResult)result;
+        objectResult.StatusCode.Should().Be(StatusCodes.Status200OK);
+        objectResult.Value.Should().BeSameAs(response);
+    }
+
+    [Test]
+    public async Task RestoreFosterChild_Returns_NotFound_When_Child_Does_Not_Exist()
+    {
+        var fosterChildId = Guid.NewGuid();
+        SetupControllerWithLocalAuthorityIds(_sut, [201]);
+
+        _mockUpdateStatusFosterChild
+            .Setup(x => x.Execute(fosterChildId, 201, FosterFamily.Status.Active))
+            .ThrowsAsync(new NotFoundException("Foster child not found"));
+
+        var result = await _sut.RestoreFosterChild(fosterChildId);
+
+        result.Should().BeOfType<NotFoundObjectResult>();
     }
 
 }

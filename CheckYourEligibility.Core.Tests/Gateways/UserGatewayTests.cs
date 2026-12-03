@@ -3,9 +3,9 @@ using AutoMapper;
 using CheckYourEligibility.Core.Boundary.Requests;
 using CheckYourEligibility.Core.Domain;
 using CheckYourEligibility.Core.Domain.Enums;
+using CheckYourEligibility.Core.Domain.Exceptions;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 
@@ -13,7 +13,6 @@ namespace CheckYourEligibility.Core.Tests.Gateways;
 
 public class UserGatewayTests : TestBase
 {
-    private IConfiguration _configuration;
     private IEligibilityCheckContext _fakeInMemoryDb;
     private IMapper _mapper;
     private UsersGateway _sut;
@@ -35,10 +34,6 @@ public class UserGatewayTests : TestBase
             { "QueueFsmCheckStandard", "notSet" },
             { "HashCheckDays", "7" }
         };
-
-        _configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(configForSmsApi)
-            .Build();
 
         var webJobsConnection =
             "DefaultEndpointsProtocol=https;AccountName=none;AccountKey=none;EndpointSuffix=core.windows.net";
@@ -69,7 +64,7 @@ public class UserGatewayTests : TestBase
             Reference = "",
             UserName = "test@test.com",
             UserType = userType,
-            OrganisationType = Core.Domain.Enums.OrganisationType.local_authority,
+            OrganisationType = OrganisationType.local_authority,
             OrganisationId = 123,
             LastLogin = DateTime.UtcNow.AddDays(-1)
         };
@@ -136,9 +131,9 @@ public class UserGatewayTests : TestBase
     }
 
 
-    [TestCase(Core.Domain.Enums.OrganisationType.local_authority)]
-    [TestCase(Core.Domain.Enums.OrganisationType.multi_academy_trust)]
-    [TestCase(Core.Domain.Enums.OrganisationType.establishment)]
+    [TestCase(OrganisationType.local_authority)]
+    [TestCase(OrganisationType.multi_academy_trust)]
+    [TestCase(OrganisationType.establishment)]
     [Test]
     public async Task Given_Existing_Api_User_Should_Update_LastLogin(Core.Domain.Enums.OrganisationType organisationType)
     {
@@ -197,7 +192,7 @@ public class UserGatewayTests : TestBase
             Email = "support@example.com",
             UserName = "support-user",
             UserType = UserType.EligibilityCheckingEngineSupport,
-            OrganisationType = Domain.Enums.OrganisationType.none,
+            OrganisationType = OrganisationType.none,
             LastLogin = DateTime.UtcNow
         };
 
@@ -231,7 +226,7 @@ public class UserGatewayTests : TestBase
             Email = "assign@example.com",
             UserName = "assign-user",
             UserType = UserType.EligibilityCheckingEngineSupport,
-            OrganisationType = Domain.Enums.OrganisationType.none,
+            OrganisationType = Core.Domain.Enums.OrganisationType.none,
             LastLogin = DateTime.UtcNow
         });
         await _fakeInMemoryDb.SaveChangesAsync();
@@ -257,7 +252,7 @@ public class UserGatewayTests : TestBase
             Email = "remove@example.com",
             UserName = "remove-user",
             UserType = UserType.EligibilityCheckingEngineSupport,
-            OrganisationType = Domain.Enums.OrganisationType.none,
+            OrganisationType = OrganisationType.none,
             LastLogin = DateTime.UtcNow
         });
         _fakeInMemoryDb.UserRoles.Add(new UserRole { UserId = userId, RoleName = UserRoleName.Support_UserManagement });
@@ -320,7 +315,7 @@ public class UserGatewayTests : TestBase
         db.Setup(x => x.Users.Add(It.IsAny<User>())).Throws(new Exception());
         var request = _fixture.Create<UserCreateRequest>();
 
-        // Act 
+        // Act
         Func<Task> act = async () => await svc.CreateOrUpdateFSMParentUser(request);
 
         // Assert
@@ -426,8 +421,8 @@ public class UserGatewayTests : TestBase
         Func<Task> get = () => _sut.GetUser("missing");
         Func<Task> update = () => _sut.UpdateUserEnabled("missing", false);
 
-        await get.Should().ThrowAsync<Domain.Exceptions.NotFoundException>();
-        await update.Should().ThrowAsync<Domain.Exceptions.NotFoundException>();
+        await get.Should().ThrowAsync<NotFoundException>();
+        await update.Should().ThrowAsync<NotFoundException>();
     }
 
     [Test]

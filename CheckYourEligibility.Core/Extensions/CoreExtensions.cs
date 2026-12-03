@@ -1,23 +1,23 @@
 ﻿using CheckYourEligibility.Core.Adapters;
-using CheckYourEligibility.Core.Gateways.Interfaces;
-using CheckYourEligibility.Core.Gateways;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Azure;
-using System.Diagnostics.CodeAnalysis;
-using Microsoft.Extensions.DependencyInjection;
-using CheckYourEligibility.Core.Database;
-using System.Security.Cryptography.X509Certificates;
-using System.Net.Security;
-using CheckYourEligibility.Core.Data.Mappings;
-using CheckYourEligibility.Core.UseCases;
-using CheckYourEligibility.Core.UseCases.Internal;
-using CheckYourEligibility.Core.Services;
 using CheckYourEligibility.Core.Boundary.Requests;
-using FluentValidation;
-using CheckYourEligibility.Core.Gateways.Factories.Helper;
-using CheckYourEligibility.Core.Gateways.Factories;
+using CheckYourEligibility.Core.Data.Mappings;
+using CheckYourEligibility.Core.Database;
 using CheckYourEligibility.Core.Domain;
 using CheckYourEligibility.Core.Domain.Validation;
+using CheckYourEligibility.Core.Gateways;
+using CheckYourEligibility.Core.Gateways.Factories;
+using CheckYourEligibility.Core.Gateways.Factories.Helper;
+using CheckYourEligibility.Core.Gateways.Interfaces;
+using CheckYourEligibility.Core.Services;
+using CheckYourEligibility.Core.UseCases;
+using CheckYourEligibility.Core.UseCases.Internal;
+using FluentValidation;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Azure;
+using Microsoft.Extensions.DependencyInjection;
+using System.Diagnostics.CodeAnalysis;
+using System.Net.Security;
+using System.Security.Cryptography.X509Certificates;
 
 namespace CheckYourEligibility.Core.Extensions;
 
@@ -151,6 +151,8 @@ public static class CoreExtensions
         services.AddScoped<IReconfirmFosterChildUseCase, ReconfirmFosterChildUseCase>();
         services.AddScoped<IPreviewReconfirmFosterChildUseCase, PreviewReconfirmFosterChildUseCase>();
         services.AddScoped<IDeleteFosterChildUseCase, DeleteFosterChildUseCase>();
+        services.AddScoped<IUpdateStatusFosterChildUseCase, UpdateStatusFosterChildUseCase>();
+
         services.AddScoped<IGetCheckWorkingFamiliesUseCase, GetCheckWorkingFamiliesItemUseCase>();
         services.AddScoped<ISupportSearchEstablishmentUseCase, SupportSearchEstablishmentUseCase>();
         services.AddScoped<ISupportGetEstablishmentUseCase, SupportGetEstablishmentUseCase>();

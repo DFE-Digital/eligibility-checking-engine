@@ -27,6 +27,10 @@ public class FosterFamiliesSearchItemResponse
     public TermValidity TermValidity { get; set; }
 
     public bool ChildTooYoung { get; set; }
+
     public bool ChildTooOld { get; set; }
+
+    public string? Status { get; set; }
+
 
 }

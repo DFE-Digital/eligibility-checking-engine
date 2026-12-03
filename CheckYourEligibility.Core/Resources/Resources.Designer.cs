@@ -61,22 +61,7 @@ namespace CheckYourEligibility.Core.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {
-        ///    &quot;jsonapi&quot;: {
-        ///        &quot;version&quot;: &quot;1.0&quot;
-        ///    },
-        ///    &quot;data&quot;: [
-        ///        {
-        ///            &quot;attributes&quot;: {
-        ///                &quot;benefitType&quot;: &quot;carers_allowance&quot;,
-        ///                &quot;awards&quot;: [
-        ///                    {
-        ///                        &quot;amount&quot;: 0,
-        ///                        &quot;endDate&quot;: &quot;2029-06-05&quot;,
-        ///                        &quot;endReason&quot;: &quot;customer_required_to_be_available_for_work&quot;,
-        ///                        &quot;startDate&quot;: &quot;2024-04-08&quot;,
-        ///                        &quot;status&quot;: &quot;cacs_decision_hist&quot;
-        ///                   [rest of string was truncated]&quot;;.
+        ///   Looks up a localized string similar to {     &quot;jsonapi&quot;: {         &quot;version&quot;: &quot;1.0&quot;     },     &quot;data&quot;: [         {             &quot;attributes&quot;: {                 &quot;benefitType&quot;: &quot;carers_allowance&quot;,                 &quot;awards&quot;: [                     {                         &quot;amount&quot;: 0,                         &quot;endDate&quot;: &quot;2029-06-05&quot;,                         &quot;endReason&quot;: &quot;customer_required_to_be_available_for_work&quot;,                         &quot;startDate&quot;: &quot;2024-04-08&quot;,                         &quot;status&quot;: &quot;cacs_decision_hist&quot;                     },            [rest of string was truncated].
         /// </summary>
         internal static string DwpClaims_all {
             get {
@@ -94,19 +79,7 @@ namespace CheckYourEligibility.Core.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {
-        ///            &quot;attributes&quot;: {
-        ///                &quot;benefitType&quot;: &quot;income_support&quot;,
-        ///                &quot;awards&quot;: [
-        ///                    {
-        ///                        &quot;amount&quot;: 1111111,
-        ///                        &quot;endDate&quot;: &quot;2029-06-05&quot;,
-        ///                        &quot;endReason&quot;: &quot;customer_required_to_be_available_for_work&quot;,
-        ///                        &quot;startDate&quot;: &quot;2018-05-06&quot;,
-        ///                        &quot;status&quot;: &quot;cacs_decision_hist&quot;
-        ///                    }
-        ///                ],
-        ///                &quot;guid&quot;: &quot;e0f4569cb36590fab2c8cb3a [rest of string was truncated]&quot;;.
+        ///   Looks up a localized string similar to {             &quot;attributes&quot;: {                 &quot;benefitType&quot;: &quot;income_support&quot;,                 &quot;awards&quot;: [                     {                         &quot;amount&quot;: 1111111,                         &quot;endDate&quot;: &quot;2029-06-05&quot;,                         &quot;endReason&quot;: &quot;customer_required_to_be_available_for_work&quot;,                         &quot;startDate&quot;: &quot;2018-05-06&quot;,                         &quot;status&quot;: &quot;cacs_decision_hist&quot;                     }                 ],                 &quot;guid&quot;: &quot;e0f4569cb36590fab2c8cb3a861b4c68fae2 [rest of string was truncated].
         /// </summary>
         internal static string DwpClaims_income_support {
             get {
@@ -124,22 +97,7 @@ namespace CheckYourEligibility.Core.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {
-        ///    &quot;jsonapi&quot;: {
-        ///        &quot;version&quot;: &quot;1.0&quot;
-        ///    },
-        ///    &quot;data&quot;: [
-        ///        {
-        ///            &quot;attributes&quot;: {
-        ///                &quot;benefitType&quot;: &quot;pensions_credit&quot;,
-        ///                &quot;awards&quot;: [
-        ///                    {
-        ///                        &quot;amount&quot;: 1111111,
-        ///                        &quot;endDate&quot;: &quot;2029-06-05&quot;,
-        ///                        &quot;endReason&quot;: &quot;customer_required_to_be_available_for_work&quot;,
-        ///                        &quot;startDate&quot;: &quot;2018-05-06&quot;,
-        ///                        &quot;status&quot;: &quot;cacs_decision_hist&quot;
-        ///              [rest of string was truncated]&quot;;.
+        ///   Looks up a localized string similar to {     &quot;jsonapi&quot;: {         &quot;version&quot;: &quot;1.0&quot;     },     &quot;data&quot;: [         {             &quot;attributes&quot;: {                 &quot;benefitType&quot;: &quot;pensions_credit&quot;,                 &quot;awards&quot;: [                     {                         &quot;amount&quot;: 1111111,                         &quot;endDate&quot;: &quot;2029-06-05&quot;,                         &quot;endReason&quot;: &quot;customer_required_to_be_available_for_work&quot;,                         &quot;startDate&quot;: &quot;2018-05-06&quot;,                         &quot;status&quot;: &quot;cacs_decision_hist&quot;                     }        [rest of string was truncated].
         /// </summary>
         internal static string DwpClaims_pensions_credit {
             get {
@@ -148,23 +106,7 @@ namespace CheckYourEligibility.Core.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {
-        ///    &quot;jsonapi&quot;: {
-        ///        &quot;version&quot;: &quot;1.0&quot;
-        ///    },
-        ///    &quot;data&quot;: [
-        ///        {
-        ///            &quot;attributes&quot;: {
-        ///                &quot;children&quot;: [
-        ///                    {
-        ///                        &quot;effectiveStartDate&quot;: &quot;2022-03-30&quot;,
-        ///                        &quot;fullName&quot;: &quot;ChildTwo Data&quot;,
-        ///                        &quot;dateOfBirth&quot;: &quot;2020-01-01&quot;
-        ///                    },
-        ///                    {
-        ///                        &quot;effectiveStartDate&quot;: &quot;2022-03-30&quot;,
-        ///                        &quot;fullName&quot;: &quot;ChildOne Data&quot;,
-        ///                   [rest of string was truncated]&quot;;.
+        ///   Looks up a localized string similar to {     &quot;jsonapi&quot;: {         &quot;version&quot;: &quot;1.0&quot;     },     &quot;data&quot;: [         {             &quot;attributes&quot;: {                 &quot;children&quot;: [                     {                         &quot;effectiveStartDate&quot;: &quot;2022-03-30&quot;,                         &quot;fullName&quot;: &quot;ChildTwo Data&quot;,                         &quot;dateOfBirth&quot;: &quot;2020-01-01&quot;                     },                     {                         &quot;effectiveStartDate&quot;: &quot;2022-03-30&quot;,                         &quot;fullName&quot;: &quot;ChildOne Data&quot;,                         &quot;dateOfBir [rest of string was truncated].
         /// </summary>
         internal static string DwpClaims_universal_credit {
             get {
@@ -173,17 +115,7 @@ namespace CheckYourEligibility.Core.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to &lt;soapenv:Envelope xmlns:soapenv=&quot;http://schemas.xmlsoap.org/soap/envelope/&quot; xmlns:ns=&quot;http://www.dcsf.gov.uk/20090308/&quot;&gt;
-        ///   &lt;soapenv:Header/&gt;
-        ///   &lt;soapenv:Body&gt;
-        ///      &lt;ns:SubmitSingleQuery&gt;
-        ///         &lt;!--Optional:--&gt;
-        ///         &lt;ns:requestInput&gt;
-        ///            &lt;ns:SystemId&gt;{{SystemId}}&lt;/ns:SystemId&gt;
-        ///            &lt;ns:Password&gt;{{Password}}&lt;/ns:Password&gt;
-        ///            &lt;ns:LocalAuthorityId&gt;{{LAId}}&lt;/ns:LocalAuthorityId&gt;
-        ///            &lt;ns:RequestedServiceVersion&gt;{{ServiceVersion}}&lt;/ns:RequestedServiceVersion&gt;
-        ///     [rest of string was truncated]&quot;;.
+        ///   Looks up a localized string similar to &lt;soapenv:Envelope xmlns:soapenv=&quot;http://schemas.xmlsoap.org/soap/envelope/&quot; xmlns:ns=&quot;http://www.dcsf.gov.uk/20090308/&quot;&gt;    &lt;soapenv:Header/&gt;    &lt;soapenv:Body&gt;       &lt;ns:SubmitSingleQuery&gt;          &lt;!--Optional:--&gt;          &lt;ns:requestInput&gt;             &lt;ns:SystemId&gt;{{SystemId}}&lt;/ns:SystemId&gt;             &lt;ns:Password&gt;{{Password}}&lt;/ns:Password&gt;             &lt;ns:LocalAuthorityId&gt;{{LAId}}&lt;/ns:LocalAuthorityId&gt;             &lt;ns:RequestedServiceVersion&gt;{{ServiceVersion}}&lt;/ns:RequestedServiceVersion&gt;             &lt;n [rest of string was truncated].
         /// </summary>
         internal static string EcsSoapFsm {
             get {
@@ -192,17 +124,7 @@ namespace CheckYourEligibility.Core.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to &lt;soapenv:Envelope xmlns:soapenv=&quot;http://schemas.xmlsoap.org/soap/envelope/&quot; xmlns:ns=&quot;http://www.dcsf.gov.uk/20090308/&quot;&gt;
-        ///   &lt;soapenv:Header/&gt;
-        ///   &lt;soapenv:Body&gt;
-        ///      &lt;ns:SubmitSingleQuery&gt;
-        ///         &lt;!--Optional:--&gt;
-        ///         &lt;ns:requestInput&gt;
-        ///            &lt;ns:SystemId&gt;{{SystemId}}&lt;/ns:SystemId&gt;
-        ///            &lt;ns:Password&gt;{{Password}}&lt;/ns:Password&gt;
-        ///            &lt;ns:LocalAuthorityId&gt;{{LAId}}&lt;/ns:LocalAuthorityId&gt;
-        ///            &lt;ns:RequestedServiceVersion&gt;{{ServiceVersion}}&lt;/ns:RequestedServiceVersion&gt;
-        ///     [rest of string was truncated]&quot;;.
+        ///   Looks up a localized string similar to &lt;soapenv:Envelope xmlns:soapenv=&quot;http://schemas.xmlsoap.org/soap/envelope/&quot; xmlns:ns=&quot;http://www.dcsf.gov.uk/20090308/&quot;&gt;    &lt;soapenv:Header/&gt;    &lt;soapenv:Body&gt;       &lt;ns:SubmitSingleQuery&gt;          &lt;!--Optional:--&gt;          &lt;ns:requestInput&gt;             &lt;ns:SystemId&gt;{{SystemId}}&lt;/ns:SystemId&gt;             &lt;ns:Password&gt;{{Password}}&lt;/ns:Password&gt;             &lt;ns:LocalAuthorityId&gt;{{LAId}}&lt;/ns:LocalAuthorityId&gt;             &lt;ns:RequestedServiceVersion&gt;{{ServiceVersion}}&lt;/ns:RequestedServiceVersion&gt;             &lt;n [rest of string was truncated].
         /// </summary>
         internal static string EcsSoapWF {
             get {

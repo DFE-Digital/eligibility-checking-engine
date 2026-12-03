@@ -1,7 +1,7 @@
-using System.Net;
 using CheckYourEligibility.Core.Boundary.Requests;
 using CheckYourEligibility.Core.Boundary.Responses;
 using CheckYourEligibility.Core.Domain.Authorization;
+using CheckYourEligibility.Core.Domain.Constants;
 using CheckYourEligibility.Core.Domain.Constants.ErrorMessages;
 using CheckYourEligibility.Core.Domain.Exceptions;
 using CheckYourEligibility.Core.Extensions;
@@ -9,6 +9,7 @@ using CheckYourEligibility.Core.Gateways.Interfaces;
 using CheckYourEligibility.Core.UseCases;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Net;
 
 namespace CheckYourEligibility.API.Controllers;
 
@@ -34,6 +35,7 @@ public class FosterFamilyController : BaseController
     private readonly IReconfirmFosterChildUseCase _reconfirmFosterChild;
     private readonly IPreviewReconfirmFosterChildUseCase _previewReconfirmFosterChild;
     private readonly IDeleteFosterChildUseCase _deleteFosterChild;
+    private readonly IUpdateStatusFosterChildUseCase _updateStatusFosterChild;
 
     public FosterFamilyController(
         ILogger<FosterFamilyController> logger,
@@ -51,6 +53,7 @@ public class FosterFamilyController : BaseController
         IReconfirmFosterChildUseCase reconfirmFosterChild,
         IPreviewReconfirmFosterChildUseCase previewReconfirmFosterChild,
         IDeleteFosterChildUseCase deleteFosterChild,
+        IUpdateStatusFosterChildUseCase updateStatusFosterChild,
         IAudit audit
     ) : base(audit)
     {
@@ -71,6 +74,7 @@ public class FosterFamilyController : BaseController
         _reconfirmFosterChild = reconfirmFosterChild;
         _previewReconfirmFosterChild = previewReconfirmFosterChild;
         _deleteFosterChild = deleteFosterChild;
+        _updateStatusFosterChild = updateStatusFosterChild;
     }
 
     [ProducesResponseType(typeof(FosterFamilyResponse), (int)HttpStatusCode.OK)]
@@ -152,7 +156,7 @@ public class FosterFamilyController : BaseController
                 Title = "An unexpected error occurred while creating the foster family."
             }
                 ]
-            });           
+            });
         }
     }
 
@@ -319,7 +323,7 @@ public class FosterFamilyController : BaseController
     [HttpGet("/foster-family/search")]
     [Authorize(Policy = PolicyNames.RequireLaOrMatOrSchoolScope)]
     public async Task<ActionResult> SearchFosterFamilies(
-    [FromQuery] int pageNumber, [FromQuery] int pageSize, [FromQuery] string ninoFilter = "")
+    [FromQuery] int pageNumber, [FromQuery] int pageSize, [FromQuery] string ninoFilter = "", [FromQuery] string status = "")
     {
         try
         {
@@ -333,7 +337,8 @@ public class FosterFamilyController : BaseController
             {
                 PageNumber = pageNumber,
                 PageSize = pageSize,
-                NINOFilter = ninoFilter
+                NINOFilter = ninoFilter,
+                Status = status
             };
 
             var response = await _searchFosterFamilies.Execute(request, localAuthorityId.Value);
@@ -431,6 +436,79 @@ public class FosterFamilyController : BaseController
         }
     }
 
+    [ProducesResponseType(typeof(FosterChildResponse), (int)HttpStatusCode.OK)]
+    [ProducesResponseType(typeof(ErrorResponse), (int)HttpStatusCode.BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), (int)HttpStatusCode.NotFound)]
+    [Consumes("application/json", "application/vnd.api+json;version=1.0")]
+    [HttpPatch("/foster-family/child/{fosterChildId}/archive")]
+    [Authorize(Policy = PolicyNames.RequireLaOrMatOrSchoolScope)]
+    public async Task<ActionResult> ArchiveFosterChild(Guid fosterChildId)
+    {
+        try
+        {
+            int? localAuthorityId = User.GetSingleScopeId(_localAuthorityScopeName);
+            if (localAuthorityId is null or < 0)
+            {
+                return BadRequest(new ErrorResponse { Errors = [new Error { Title = FosterFamilyValidationMessages.NoLocalAuthorityScopeFound }] });
+            }
+            var response = await _updateStatusFosterChild.Execute(fosterChildId, localAuthorityId.Value, FosterFamily.Status.Archived);
+            return new ObjectResult(response) { StatusCode = StatusCodes.Status200OK };
+        }
+        catch (NotFoundException ex)
+        {
+            return NotFound(new ErrorResponse { Errors = [new Error { Title = "Foster child not found", Status = StatusCodes.Status404NotFound, Detail = ex.Message }] });
+        }
+        catch (FluentValidation.ValidationException ex)
+        {
+            return BadRequest(new ErrorResponse { Errors = [new Error { Status = StatusCodes.Status400BadRequest, Title = ex.Message }] });
+        }
+        catch (ValidationException ex)
+        {
+            return BadRequest(new ErrorResponse { Errors = [new Error { Status = StatusCodes.Status400BadRequest, Title = ex.Message }] });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error archiving foster child");
+            return Problem();
+        }
+
+    }
+    [ProducesResponseType(typeof(FosterChildResponse), (int)HttpStatusCode.OK)]
+    [ProducesResponseType(typeof(ErrorResponse), (int)HttpStatusCode.BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), (int)HttpStatusCode.NotFound)]
+    [Consumes("application/json", "application/vnd.api+json;version=1.0")]
+    [HttpPatch("/foster-family/child/{fosterChildId}/restore")]
+    [Authorize(Policy = PolicyNames.RequireLaOrMatOrSchoolScope)]
+    public async Task<ActionResult> RestoreFosterChild(Guid fosterChildId)
+    {
+        try
+        {
+            int? localAuthorityId = User.GetSingleScopeId(_localAuthorityScopeName);
+            if (localAuthorityId is null or < 0)
+            {
+                return BadRequest(new ErrorResponse { Errors = [new Error { Title = FosterFamilyValidationMessages.NoLocalAuthorityScopeFound }] });
+            }
+            var response = await _updateStatusFosterChild.Execute(fosterChildId, localAuthorityId.Value, FosterFamily.Status.Active);
+            return new ObjectResult(response) { StatusCode = StatusCodes.Status200OK };
+        }
+        catch (NotFoundException ex)
+        {
+            return NotFound(new ErrorResponse { Errors = [new Error { Title = "Foster child not found", Status = StatusCodes.Status404NotFound, Detail = ex.Message }] });
+        }
+        catch (FluentValidation.ValidationException ex)
+        {
+            return BadRequest(new ErrorResponse { Errors = [new Error { Status = StatusCodes.Status400BadRequest, Title = ex.Message }] });
+        }
+        catch (ValidationException ex)
+        {
+            return BadRequest(new ErrorResponse { Errors = [new Error { Status = StatusCodes.Status400BadRequest, Title = ex.Message }] });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error restoring foster child");
+            return Problem();
+        }
+    }
     [ProducesResponseType(typeof(FosterChildResponse), (int)HttpStatusCode.OK)]
     [ProducesResponseType(typeof(ErrorResponse), (int)HttpStatusCode.NotFound)]
     [Consumes("application/json", "application/vnd.api+json;version=1.0")]
