@@ -16,6 +16,13 @@ public class ApplicationSearchRequest
 
 }
 
+/// <summary>Filters for an unpaginated application export.</summary>
+public class ApplicationExportRequest
+{
+    /// <summary>The application and organisation filters to apply.</summary>
+    public ApplicationSearchRequestData? Data { get; set; }
+}
+
 public class ApplicationSearchRequestMeta {
     public int PageNumber { get; set; } = 1; // Default to page 1
     public int PageSize { get; set; } = 10; // Default to 10 items per page
