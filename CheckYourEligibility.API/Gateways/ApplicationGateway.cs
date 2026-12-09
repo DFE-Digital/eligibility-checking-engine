@@ -136,24 +136,7 @@ public class ApplicationGateway : IApplication
 
     public async Task<ApplicationSearchResponse> GetApplications(ApplicationSearchRequest model)
     {
-        IQueryable<Application> query = _db.Applications;
-
-        if (model.Data.StatusDescriptions != null && model.Data.StatusDescriptions.Any())
-        {
-            var statusValuesOnly = model.Data.StatusDescriptions.Where(x => !x.Contains('.')).ToList();
-            var statusAndTiers = model.Data.StatusDescriptions.Where(x => x.Contains('.')).ToList();
-            query = query.Where(a =>
-                statusValuesOnly.Contains(a.Status.Value.ToString())
-                || statusAndTiers.Contains(a.Status.Value.ToString() + "." + a.Tier.Value.ToString())
-            );
-        }
-        if (model.Data.Statuses != null && model.Data.Statuses.Any())
-        {
-            query = query.Where(a => model.Data.Statuses.Contains(a.Status.Value));
-        }
-
-        // Apply other filters
-        query = ApplyAdditionalFilters(query, model);
+        var query = BuildApplicationQuery(model.Data!);
 
         var totalRecords = await query.CountAsync();
         var totalPages = (int)Math.Ceiling((double)totalRecords / model.PageSize);
@@ -163,22 +146,24 @@ public class ApplicationGateway : IApplication
         if (model.Meta?.PageNumber > pageNumber) pageNumber = model.Meta.PageNumber;
         int pageSize = model.PageSize;
         if (model.Meta?.PageSize > pageSize) pageSize = model.Meta.PageSize;
-        var pagedResults = await query
-            .Skip((pageNumber - 1) * pageSize)
-            .Take(pageSize)
-            .Include(x => x.Statuses)
-            .Include(x => x.Establishment)
-            .ThenInclude(x => x.LocalAuthority)
-            .Include(x => x.User)
-            .Include(x => x.Evidence)
-            .Include(x => x.EligibilityCheckHash)
-            .ToListAsync();
+        var page = query.Skip((pageNumber - 1) * pageSize).Take(pageSize);
+        var results = await LoadApplicationResults(page);
+        return CreateSearchResponse(results, totalRecords, totalPages);
+    }
 
-        var mappedResults = _mapper.Map<IEnumerable<ApplicationResponse>>(pagedResults);
+    /// <inheritdoc />
+    public async Task<ApplicationSearchResponse> ExportApplications(ApplicationSearchRequestData filters)
+    {
+        var results = await LoadApplicationResults(BuildApplicationQuery(filters));
+        return CreateSearchResponse(results, results.Count, results.Count == 0 ? 0 : 1);
+    }
 
+    private static ApplicationSearchResponse CreateSearchResponse(List<ApplicationResponse> results, int totalRecords,
+        int totalPages)
+    {
         return new ApplicationSearchResponse
         {
-            Data = mappedResults,
+            Data = results,
             TotalRecords = totalRecords,
             TotalPages = totalPages,
             Meta = new ApplicationSearchResponseMeta()
@@ -595,49 +580,78 @@ public class ApplicationGateway : IApplication
 
     #region Private
 
-    private IQueryable<Application> ApplyAdditionalFilters(IQueryable<Application> query,
-        ApplicationSearchRequest model)
+    private async Task<List<ApplicationResponse>> LoadApplicationResults(IQueryable<Application> query)
     {
-        query = query.Where(x => x.Type == model.Data.Type);
+        var applications = await query
+            .Include(x => x.Statuses)
+            .Include(x => x.Establishment)
+            .ThenInclude(x => x.LocalAuthority)
+            .Include(x => x.User)
+            .Include(x => x.Evidence)
+            .Include(x => x.EligibilityCheckHash)
+            .ToListAsync();
+
+        return _mapper.Map<List<ApplicationResponse>>(applications);
+    }
+
+    private IQueryable<Application> BuildApplicationQuery(ApplicationSearchRequestData filters)
+    {
+        IQueryable<Application> query = _db.Applications;
+
+        if (filters.StatusDescriptions != null && filters.StatusDescriptions.Any())
+        {
+            var statusValuesOnly = filters.StatusDescriptions.Where(x => !x.Contains('.')).ToList();
+            var statusAndTiers = filters.StatusDescriptions.Where(x => x.Contains('.')).ToList();
+            query = query.Where(a =>
+                statusValuesOnly.Contains(a.Status.Value.ToString())
+                || statusAndTiers.Contains(a.Status.Value.ToString() + "." + a.Tier.Value.ToString())
+            );
+        }
+        if (filters.Statuses != null && filters.Statuses.Any())
+        {
+            query = query.Where(a => filters.Statuses.Contains(a.Status.Value));
+        }
+
+        query = query.Where(x => x.Type == filters.Type);
 
         // Clause for specific establishment if provided, or for set of establishments if only MAT provided
-        if (model.Data?.Establishment != null)
+        if (filters.Establishment != null)
         {
-            query = query.Where(x => x.EstablishmentId == model.Data.Establishment);
+            query = query.Where(x => x.EstablishmentId == filters.Establishment);
         }
-        else if (model.Data?.MultiAcademyTrust != null)
+        else if (filters.MultiAcademyTrust != null)
         {
-            List<int> establishmentIds = GetMatSchoolIds(model.Data.MultiAcademyTrust.Value);
+            List<int> establishmentIds = GetMatSchoolIds(filters.MultiAcademyTrust.Value);
             query = query.Where(x => establishmentIds.Contains(x.EstablishmentId));
         }
-        if (model.Data?.LocalAuthority != null)
-            query = query.Where(x => x.LocalAuthorityID == model.Data.LocalAuthority);
+        if (filters.LocalAuthority != null)
+            query = query.Where(x => x.LocalAuthorityID == filters.LocalAuthority);
 
-        if (!string.IsNullOrEmpty(model.Data?.ParentNationalInsuranceNumber))
-            query = query.Where(x => x.ParentNationalInsuranceNumber == model.Data.ParentNationalInsuranceNumber);
-        if (!string.IsNullOrEmpty(model.Data?.ParentLastName))
-            query = query.Where(x => x.ParentLastName == model.Data.ParentLastName);
-        if (!string.IsNullOrEmpty(model.Data?.ParentNationalAsylumSeekerServiceNumber))
+        if (!string.IsNullOrEmpty(filters.ParentNationalInsuranceNumber))
+            query = query.Where(x => x.ParentNationalInsuranceNumber == filters.ParentNationalInsuranceNumber);
+        if (!string.IsNullOrEmpty(filters.ParentLastName))
+            query = query.Where(x => x.ParentLastName == filters.ParentLastName);
+        if (!string.IsNullOrEmpty(filters.ParentNationalAsylumSeekerServiceNumber))
             query = query.Where(x =>
-                x.ParentNationalAsylumSeekerServiceNumber == model.Data.ParentNationalAsylumSeekerServiceNumber);
-        if (!string.IsNullOrEmpty(model.Data?.ParentDateOfBirth))
+                x.ParentNationalAsylumSeekerServiceNumber == filters.ParentNationalAsylumSeekerServiceNumber);
+        if (!string.IsNullOrEmpty(filters.ParentDateOfBirth))
             query = query.Where(x =>
-                x.ParentDateOfBirth == DateTime.ParseExact(model.Data.ParentDateOfBirth, "yyyy-MM-dd",
+                x.ParentDateOfBirth == DateTime.ParseExact(filters.ParentDateOfBirth, "yyyy-MM-dd",
                     CultureInfo.InvariantCulture));
-        if (!string.IsNullOrEmpty(model.Data?.ChildLastName))
-            query = query.Where(x => x.ChildLastName == model.Data.ChildLastName);
-        if (!string.IsNullOrEmpty(model.Data?.ChildDateOfBirth))
+        if (!string.IsNullOrEmpty(filters.ChildLastName))
+            query = query.Where(x => x.ChildLastName == filters.ChildLastName);
+        if (!string.IsNullOrEmpty(filters.ChildDateOfBirth))
             query = query.Where(x =>
-                x.ChildDateOfBirth == DateTime.ParseExact(model.Data.ChildDateOfBirth, "yyyy-MM-dd",
+                x.ChildDateOfBirth == DateTime.ParseExact(filters.ChildDateOfBirth, "yyyy-MM-dd",
                     CultureInfo.InvariantCulture));
-        if (!string.IsNullOrEmpty(model.Data?.Reference))
-            query = query.Where(x => x.Reference == model.Data.Reference);
-        if (model.Data?.DateRange != null)
+        if (!string.IsNullOrEmpty(filters.Reference))
+            query = query.Where(x => x.Reference == filters.Reference);
+        if (filters.DateRange != null)
             query = query.Where(x =>
-                x.Created > model.Data.DateRange.DateFrom && x.Created < model.Data.DateRange.DateTo);
-        if (!string.IsNullOrEmpty(model.Data?.Keyword))
+                x.Created > filters.DateRange.DateFrom && x.Created < filters.DateRange.DateTo);
+        if (!string.IsNullOrEmpty(filters.Keyword))
         {
-            string[] keywords = model.Data.Keyword.Split(' ');
+            string[] keywords = filters.Keyword.Split(' ');
             foreach (var keyword in keywords)
                 query = query.Where(
                     x =>

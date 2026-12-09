@@ -34,6 +34,18 @@ public class SearchApplicationsUseCaseTests
     private Fixture _fixture = null!;
 
     [Test]
+    public async Task ExecuteExport_RejectsAnOrganisationOutsideTheCallersScope()
+    {
+        var filters = new ApplicationSearchRequestData { LocalAuthority = 42 };
+
+        Func<Task> export = () => _sut.ExecuteExport(filters, [123], [], []);
+
+        await export.Should().ThrowAsync<UnauthorizedAccessException>();
+        _mockApplicationGateway.Verify(gateway =>
+            gateway.ExportApplications(It.IsAny<ApplicationSearchRequestData>()), Times.Never);
+    }
+
+    [Test]
     public async Task Execute_Should_Throw_ArgumentException_When_Model_Is_Null()
     {
         // Arrange

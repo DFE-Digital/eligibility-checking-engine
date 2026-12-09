@@ -31,6 +31,9 @@ public interface IApplication
     /// <returns>Search results</returns>
     Task<ApplicationSearchResponse> GetApplications(ApplicationSearchRequest model);
 
+    /// <summary>Loads every application matching the supplied filters.</summary>
+    Task<ApplicationSearchResponse> ExportApplications(ApplicationSearchRequestData filters);
+
     /// <summary>
     /// Updates an application
     /// </summary>

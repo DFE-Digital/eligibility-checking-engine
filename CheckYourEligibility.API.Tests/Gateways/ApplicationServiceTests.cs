@@ -275,6 +275,39 @@ public class ApplicationServiceTests : TestBase.TestBase
     }
 
     [Test]
+    public async Task ExportApplications_ReturnsAllMatchingRowsAcrossSearchPages()
+    {
+        await CreateUserEstablishmentAndLa();
+
+        var first = await _sut.PostApplication(
+            await CreateApplication(CheckEligibilityType.FreeSchoolMeals, CheckEligibilityStatus.notEligible));
+        var second = await _sut.PostApplication(
+            await CreateApplication(CheckEligibilityType.FreeSchoolMeals, CheckEligibilityStatus.notEligible));
+
+        var filters = new ApplicationSearchRequestData
+        {
+            Establishment = Establishment.EstablishmentID,
+            StatusDescriptions = [first.Status]
+        };
+        var search = await _sut.GetApplications(new ApplicationSearchRequest { Data = filters, PageSize = 1 });
+        var export = await _sut.ExportApplications(filters);
+        var emptyExport = await _sut.ExportApplications(new ApplicationSearchRequestData
+        {
+            Establishment = Establishment.EstablishmentID,
+            Reference = "missing-reference"
+        });
+
+        search.Data.Should().ContainSingle();
+        search.Meta.TotalPages.Should().Be(2);
+        export.Data.Select(item => item.Reference).Should().BeEquivalentTo(new[] { first.Reference, second.Reference });
+        export.Meta.TotalRecords.Should().Be(2);
+        export.Meta.TotalPages.Should().Be(1);
+        emptyExport.Data.Should().BeEmpty();
+        emptyExport.Meta.TotalRecords.Should().Be(0);
+        emptyExport.Meta.TotalPages.Should().Be(0);
+    }
+
+    [Test]
     public async Task Given_ValidRequest_GetApplications_AllSearchCritieria_Should_Return_results()
     {
         // Arrange

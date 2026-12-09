@@ -19,6 +19,10 @@ public interface ISearchApplicationsUseCase
     /// <param name="allowedMultiAcademyTrustIds">List of allowed multi academy trust IDs from user claims</param>
     /// <returns>The search results response</returns>
     Task<ApplicationSearchResponse> Execute(ApplicationSearchRequest model, List<int> allowedLocalAuthorityIds, List<int> allowedMultiAcademyTrustIds, List<int> allowedEstablishmentIds);
+
+    /// <summary>Returns all applications matching the authorised filters.</summary>
+    Task<ApplicationSearchResponse> ExecuteExport(ApplicationSearchRequestData? filters, List<int> allowedLocalAuthorityIds,
+        List<int> allowedMultiAcademyTrustIds, List<int> allowedEstablishmentIds);
 }
 
 /// <summary>
@@ -49,31 +53,44 @@ public class SearchApplicationsUseCase : ISearchApplicationsUseCase
     public async Task<ApplicationSearchResponse> Execute(ApplicationSearchRequest model,
         List<int> allowedLocalAuthorityIds, List<int> allowedMultiAcademyTrustIds, List<int> allowedEstablishmentIds)
     {
-        if (model?.Data == null)
-        {
-            throw new ArgumentException("Invalid request, data is required");
-        }
-
-        // Either LocalAuthority, Establishment, or MultiAcademyTrust or combination must be provided
-        if (!model.Data.LocalAuthority.HasValue && !model.Data.Establishment.HasValue && !model.Data.MultiAcademyTrust.HasValue)
-        {
-            throw new ArgumentException("Either LocalAuthority, Establishment, or MultiAcademyTrust must be specified");
-        }
-
-        if (model.Data.LocalAuthority.HasValue)
-            validateLocalAuthority(model.Data.LocalAuthority.Value, allowedLocalAuthorityIds);
-        if (model.Data.MultiAcademyTrust.HasValue)
-            validateMultiAcademyTrust(model.Data.MultiAcademyTrust.Value, allowedMultiAcademyTrustIds);
-        if (model.Data.Establishment.HasValue)
-            await validateEstablishment(model.Data.Establishment.Value, allowedLocalAuthorityIds,
-                allowedMultiAcademyTrustIds, allowedEstablishmentIds);
-        
-        var response = await _applicationGateway.GetApplications(model);
+        await ValidateOrganisationFilters(model?.Data, allowedLocalAuthorityIds, allowedMultiAcademyTrustIds, allowedEstablishmentIds);
+        var response = await _applicationGateway.GetApplications(model!);
 
         if (response == null || !response.Data.Any())
             return new ApplicationSearchResponse { Data = [], TotalPages = 0, TotalRecords = 0, Meta = new ApplicationSearchResponseMeta(){TotalPages = 0, TotalRecords = 0} };
 
         return response;
+    }
+
+    /// <inheritdoc />
+    public async Task<ApplicationSearchResponse> ExecuteExport(ApplicationSearchRequestData? filters,
+        List<int> allowedLocalAuthorityIds, List<int> allowedMultiAcademyTrustIds, List<int> allowedEstablishmentIds)
+    {
+        await ValidateOrganisationFilters(filters, allowedLocalAuthorityIds, allowedMultiAcademyTrustIds, allowedEstablishmentIds);
+        return await _applicationGateway.ExportApplications(filters!);
+    }
+
+    private async Task ValidateOrganisationFilters(ApplicationSearchRequestData? filters,
+        List<int> allowedLocalAuthorityIds, List<int> allowedMultiAcademyTrustIds, List<int> allowedEstablishmentIds)
+    {
+        if (filters == null)
+        {
+            throw new ArgumentException("Invalid request, data is required");
+        }
+
+        // Either LocalAuthority, Establishment, or MultiAcademyTrust or combination must be provided
+        if (!filters.LocalAuthority.HasValue && !filters.Establishment.HasValue && !filters.MultiAcademyTrust.HasValue)
+        {
+            throw new ArgumentException("Either LocalAuthority, Establishment, or MultiAcademyTrust must be specified");
+        }
+
+        if (filters.LocalAuthority.HasValue)
+            validateLocalAuthority(filters.LocalAuthority.Value, allowedLocalAuthorityIds);
+        if (filters.MultiAcademyTrust.HasValue)
+            validateMultiAcademyTrust(filters.MultiAcademyTrust.Value, allowedMultiAcademyTrustIds);
+        if (filters.Establishment.HasValue)
+            await validateEstablishment(filters.Establishment.Value, allowedLocalAuthorityIds,
+                allowedMultiAcademyTrustIds, allowedEstablishmentIds);
     }
 
     private void validateLocalAuthority(int localAuthorityId, List<int> allowedLocalAuthorityIds)

@@ -146,7 +146,28 @@ public class ApplicationController : BaseController
     [HttpPost("/application/search")]
     [Authorize(Policy = PolicyNames.RequireApplicationScope)]
     [Authorize(Policy = PolicyNames.RequireLaOrMatOrSchoolScope)]
-    public async Task<ActionResult> ApplicationSearch([FromBody] ApplicationSearchRequest model)
+    public Task<ActionResult> ApplicationSearch([FromBody] ApplicationSearchRequest model)
+    {
+        return GetMatchingApplications((laIds, matIds, schoolIds) =>
+            _searchApplicationsUseCase.Execute(model, laIds, matIds, schoolIds));
+    }
+
+    /// <summary>
+    ///     Returns all applications matching the supplied filter
+    /// </summary>
+    [ProducesResponseType(typeof(ApplicationSearchResponse), (int)HttpStatusCode.OK)]
+    [Consumes("application/json", "application/vnd.api+json; version=1.0")]
+    [HttpPost("/application/export")]
+    [Authorize(Policy = PolicyNames.RequireApplicationScope)]
+    [Authorize(Policy = PolicyNames.RequireLaOrMatOrSchoolScope)]
+    public Task<ActionResult> ApplicationExport([FromBody] ApplicationExportRequest model)
+    {
+        return GetMatchingApplications((laIds, matIds, schoolIds) =>
+            _searchApplicationsUseCase.ExecuteExport(model?.Data, laIds, matIds, schoolIds));
+    }
+
+    private async Task<ActionResult> GetMatchingApplications(
+        Func<List<int>, List<int>, List<int>, Task<ApplicationSearchResponse>> getApplications)
     {
         try
         {
@@ -161,7 +182,7 @@ public class ApplicationController : BaseController
                 });
             }
 
-            var response = await _searchApplicationsUseCase.Execute(model, localAuthorityIds, multiAcademyTrustIds, establishmentIds);
+            var response = await getApplications(localAuthorityIds, multiAcademyTrustIds, establishmentIds);
             return new ObjectResult(response) { StatusCode = StatusCodes.Status200OK };
         }
         catch (ArgumentException ex)
