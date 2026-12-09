@@ -27,13 +27,21 @@ namespace CheckYourEligibility.API.Services
         }
         public CheckEligibilityItemBase MapCheckDataToResponse(EligibilityCheck eligibilityCheck)
         {
-            return eligibilityCheck.Type switch
+            CheckEligibilityItemBase item = eligibilityCheck.Type switch
             {
                 CheckEligibilityType.WorkingFamilies =>
                     MapCheckDataToResponseWorkingFamilies(eligibilityCheck),
                 _ =>
                     MapCheckDataToResponseStandard(eligibilityCheck)
             };
+
+            if (eligibilityCheck.BulkCheckID != null && eligibilityCheck.Status == CheckEligibilityStatus.error &&
+                !string.IsNullOrWhiteSpace(eligibilityCheck.CheckData))
+            {
+                item.ErrorCode = JsonConvert.DeserializeObject<CheckProcessData>(eligibilityCheck.CheckData)?.ErrorCode;
+            }
+
+            return item;
         }
 
         public CheckEligibilityWorkingFamiliesItem MapCheckDataToResponseWorkingFamilies(EligibilityCheck eligibilityCheck, bool isInternal = false) {

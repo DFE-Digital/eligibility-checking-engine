@@ -65,6 +65,45 @@ public class EligibilityCheckDataResponseMapperTests
         result.Should().BeOfType<CheckEligibilityItem>();
     }
 
+    [TestCase(CheckEligibilityType.FreeSchoolMeals)]
+    [TestCase(CheckEligibilityType.TwoYearOffer)]
+    [TestCase(CheckEligibilityType.EarlyYearPupilPremium)]
+    [TestCase(CheckEligibilityType.WorkingFamilies)]
+    public void MapCheckDataToResponse_BulkError_ReturnsStoredCodeAndIndividualCheckId(CheckEligibilityType type)
+    {
+        var check = new EligibilityCheck
+        {
+            Type = type,
+            Status = CheckEligibilityStatus.error,
+            BulkCheckID = Guid.NewGuid().ToString(),
+            EligibilityCheckID = Guid.NewGuid().ToString(),
+            CheckData = """{"ErrorCode":"STE20","EcsErrorCode":"0"}"""
+        };
+
+        var item = _sut.MapCheckDataToResponse(check);
+
+        item.ErrorCode.Should().Be("STE20");
+        item.EligibilityCheckID.Should().Be(check.EligibilityCheckID);
+    }
+
+    [TestCase(CheckEligibilityStatus.error, """{"EcsErrorCode":"0"}""")]
+    [TestCase(CheckEligibilityStatus.eligible, """{"ErrorCode":"STE10"}""")]
+    public void MapCheckDataToResponse_OmitsUnavailableOrInapplicableBulkErrorCode(CheckEligibilityStatus status, string checkData)
+    {
+        var check = new EligibilityCheck
+        {
+            Type = CheckEligibilityType.FreeSchoolMeals,
+            Status = status,
+            BulkCheckID = Guid.NewGuid().ToString(),
+            CheckData = checkData
+        };
+
+        var item = _sut.MapCheckDataToResponse(check);
+
+        item.ErrorCode.Should().BeNull();
+        Newtonsoft.Json.Linq.JObject.FromObject(item).Property("ErrorCode").Should().BeNull();
+    }
+
     [TestCase(null)]
     [TestCase(EligibilityTier.targeted)]
     [TestCase(EligibilityTier.expanded)]

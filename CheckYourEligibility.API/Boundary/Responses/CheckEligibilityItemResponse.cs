@@ -5,6 +5,8 @@ namespace CheckYourEligibility.API.Boundary.Responses;
 public class CheckEligibilityItemBase
 {
     public string? EligibilityCheckID { get; set; }
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public string? ErrorCode { get; set; }
     public string NationalInsuranceNumber { get; set; }
     public string Status { get; set; }
     public string? ClientIdentifier { get; set; }
