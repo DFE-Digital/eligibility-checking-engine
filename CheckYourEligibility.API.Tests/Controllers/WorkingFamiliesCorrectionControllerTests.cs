@@ -153,14 +153,19 @@ public class WorkingFamiliesCorrectionControllerTests
         response.Errors[0].Title.Should().Be("foster_code_not_supported");
     }
 
-    [Test]
-    public async Task Inconsistent_record_returns_conflict_with_safe_details()
+    [TestCase(false, "inconsistent_record")]
+    [TestCase(true, "ambiguous_latest_event")]
+    public async Task Record_data_errors_return_conflict_with_safe_details(
+        bool ambiguousEvent, string expectedCode)
     {
+        var failure = ambiguousEvent
+            ? new WorkingFamiliesCorrectionAmbiguousEventException()
+            : new WorkingFamiliesCorrectionDataException("Internal diagnostic information.");
+
         _useCase
             .Setup(useCase => useCase.Execute(
                 Code, It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new WorkingFamiliesCorrectionDataException(
-                "Internal diagnostic information."));
+            .ThrowsAsync(failure);
 
         var result = await _controller.Get(Code, CancellationToken.None);
 
@@ -174,7 +179,7 @@ public class WorkingFamiliesCorrectionControllerTests
 
         response.Errors.Should().ContainSingle();
         response.Errors[0].Status.Should().Be(StatusCodes.Status409Conflict);
-        response.Errors[0].Title.Should().Be("inconsistent_record");
+        response.Errors[0].Title.Should().Be(expectedCode);
         response.Errors[0].Detail.Should().Be(
             "Unable to retrieve the record. Reference: correction-test-reference");
     }
@@ -293,6 +298,26 @@ public class WorkingFamiliesCorrectionControllerTests
             useCase => useCase.UpdateChild(
                 Code, request, It.IsAny<CancellationToken>()),
             Times.Once);
+    }
+
+    [Test]
+    public async Task Child_update_with_ambiguous_latest_event_returns_distinct_conflict()
+    {
+        var request = new WorkingFamiliesChildCorrectionRequest();
+        _updateUseCase
+            .Setup(useCase => useCase.UpdateChild(
+                Code, request, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new WorkingFamiliesCorrectionAmbiguousEventException());
+
+        var result = await _controller.UpdateChild(Code, request, CancellationToken.None);
+
+        var errorResult = result.Result.Should().BeOfType<ObjectResult>().Which;
+        errorResult.StatusCode.Should().Be(StatusCodes.Status409Conflict);
+        var response = errorResult.Value.Should().BeOfType<ErrorResponse>().Which;
+        var error = response.Errors.Should().ContainSingle().Which;
+        error.Title.Should().Be("ambiguous_latest_event");
+        error.Detail.Should().Be(
+            "Unable to update the record. Reference: correction-test-reference");
     }
 
     [Test]

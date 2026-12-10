@@ -231,6 +231,7 @@ public class WorkingFamiliesCorrectionGateway : IWorkingFamiliesCorrection
 
         var events = await eventQuery
             .OrderByDescending(x => x.SubmissionDate)
+            .ThenByDescending(x => x.CreatedDateTime)
             .ToListAsync(cancellationToken);
 
         if (summaries.Count == 0 && events.Count == 0)
@@ -245,10 +246,10 @@ public class WorkingFamiliesCorrectionGateway : IWorkingFamiliesCorrection
         }
 
         if (events.Count > 1 &&
-            events[0].SubmissionDate == events[1].SubmissionDate)
+            events[0].SubmissionDate == events[1].SubmissionDate &&
+            events[0].CreatedDateTime == events[1].CreatedDateTime)
         {
-            throw new WorkingFamiliesCorrectionDataException(
-                "Multiple events share the latest submission date.");
+            throw new WorkingFamiliesCorrectionAmbiguousEventException();
         }
 
         return (summaries[0], events[0], events);
