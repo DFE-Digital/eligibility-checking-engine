@@ -70,6 +70,7 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddHealthChecks();
 builder.Services.AddSwaggerGen(c =>
 {
+    c.CustomSchemaIds(GenerateCustomSchemaId);
     c.SwaggerDoc("v1-admin",
         new OpenApiInfo
         {
@@ -332,6 +333,17 @@ app.UseWhen(context => context.Request.Method == RequestMethod.Post.ToString() &
             }));
 
 app.Run();
+
+// Generate slightly more pleasant names than Swashbuckle's default, so generics become e.g. ListOfFoo, and prefix Domain entities to avoid collisions
+static string GenerateCustomSchemaId(Type t)
+{
+    if (t.IsGenericType)
+    {
+        var name = t.Name[..t.Name.IndexOf('`')];
+        return name + "Of" + string.Join("And", t.GetGenericArguments().Select(GenerateCustomSchemaId));
+    }
+    return t.Namespace == "CheckYourEligibility.API.Domain" ? "Domain." + t.Name : t.Name;
+}
 
 [ExcludeFromCodeCoverage]
 public partial class Program
