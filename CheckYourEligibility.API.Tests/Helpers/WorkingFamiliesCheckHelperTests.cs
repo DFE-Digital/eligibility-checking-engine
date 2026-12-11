@@ -131,7 +131,7 @@ namespace CheckYourEligibility.API.Tests.Helpers
         }
         /// <summary>Verifies a single event within the the same term is returned without applying the grace period.</summary>
         [Test]
-        public void IsGracePeriodEndDateApplie_singleEventWithinTheSameTerm_returnsEventWithoutApplyingGracePeriod()
+        public void IsGracePeriodEndDateApplied_singleEventWithinTheSameTerm_returnsEventWithoutApplyingGracePeriod()
         {
             var currentTerm = WorkingFamiliesCheckHelper.GetTerms(DateTime.UtcNow.Date).Current;
 
