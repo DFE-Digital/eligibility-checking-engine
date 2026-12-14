@@ -19,6 +19,12 @@ You can get the credentials through following the instructions
 in [check-your-eligibility-infrastructure](https://github.com/DFE-Digital/check-your-eligibility-infrastructure).
 Otherwise, just ask your Lead Developer or fellow colleague.
 
+#### DWP TLS server certificate validation
+
+Validation of DWP TLS server certificates is enforced by default. To assess a deployment before enforcing validation, explicitly set `Dwp:MonitorServerCertificateErrors` to `true` in that environment's app settings and restart the application. Review `DwpTls` warnings while exercising the token and citizen endpoints. On validation failure, these include chain and per-certificate status flags, certificate thumbprints and validity dates; certificate bodies and request details are not logged.
+
+Monitoring accepts invalid server certificates and sends real credentials and requests, so use it only as a temporary, approved measure. Remove the setting or set it to `false` and restart to enforce validation.
+
 ### Queue
 
 There is a Azure Storage Queue part of the whole flow, which triggers a logic app. You can either ignore that part of
