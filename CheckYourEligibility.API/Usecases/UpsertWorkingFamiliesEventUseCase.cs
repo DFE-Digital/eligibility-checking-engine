@@ -28,10 +28,12 @@ public class UpsertWorkingFamiliesEventUseCase : IUpsertWorkingFamiliesEventUseC
     public async Task<WorkingFamiliesEvent> Execute(string hmrcId, EligibilityEventRequest request)
     {
         var eventData = request.EligibilityEvent!;
+        // Trim the DERN for consistency
+        eventData.Dern = eventData.Dern.Trim();
 
         // Conflict check: same HMRC id but different DERN → 409
         var existing = await _workingFamiliesEventGateway.GetByHMRCId(hmrcId);
-        if (existing != null && existing.EligibilityCode.Trim() != eventData.Dern.Trim())
+        if (existing != null && existing.EligibilityCode != eventData.Dern)
             throw new InvalidOperationException("CONFLICT");
 
         // Overlap check: different HMRC id, same DERN, overlapping validity dates → 400
@@ -42,7 +44,7 @@ public class UpsertWorkingFamiliesEventUseCase : IUpsertWorkingFamiliesEventUseC
             var overlaps = overlapping.Select(o => new OverlapDetail
             {
                 EligibilityEventId = o.HMRCEligibilityEventId!,
-                Dern = o.EligibilityCode.Trim(),
+                Dern = o.EligibilityCode,
                 ValidityStartDate = o.ValidityStartDate,
                 ValidityEndDate = o.ValidityEndDate
             }).ToList();
