@@ -209,7 +209,7 @@ public class CheckEligibilityGateway : ICheckEligibility
                 var checkHashResult = ShouldUseHash(checkData)
                     ? await _hashGateway.Exists(checkData)
                     : null;
-                if (checkHashResult != null && await CanReuseCachedResult(checkData, checkHashResult))
+                if (checkHashResult != null)
                 {
                     CheckEligibilityStatus hashedStatus = checkHashResult.Outcome;
                     item.Status = hashedStatus;
@@ -346,25 +346,6 @@ public class CheckEligibilityGateway : ICheckEligibility
         }
 
         return null;
-    }
-
-    private async Task<bool> CanReuseCachedResult(CheckProcessData checkData, EligibilityCheckHash cachedResult)
-    {
-        if (checkData.Type != CheckEligibilityType.WorkingFamilies || _configuration["Dwp:UseEcsforChecksWF"] == "true")
-        {
-            return true;
-        }
-
-        if (cachedResult.Outcome == CheckEligibilityStatus.error)
-        {
-            return false;
-        }
-
-        // Recheck histories affected by the selection rule even when a previous result is still cached.
-        var events = _db.WorkingFamiliesEvents.Where(item => item.EligibilityCode == checkData.EligibilityCode);
-        return !await events.AnyAsync(item => item.IsDeleted || events.Any(other =>
-            !other.IsDeleted && other.SubmissionDate == item.SubmissionDate &&
-            other.WorkingFamiliesEventID != item.WorkingFamiliesEventID));
     }
 
     private bool ShouldUseHash(CheckProcessData checkData)

@@ -235,9 +235,14 @@ public class CheckEligibilityGatewayTests : TestBase.TestBase
     [TestCase(true, false, CheckEligibilityStatus.notFound, CheckEligibilityStatus.queuedForProcessing)]
     [TestCase(false, true, CheckEligibilityStatus.notFound, CheckEligibilityStatus.queuedForProcessing)]
     [TestCase(false, false, CheckEligibilityStatus.error, CheckEligibilityStatus.queuedForProcessing)]
+    [TestCase(true, false, CheckEligibilityStatus.eligible, CheckEligibilityStatus.queuedForProcessing)]
+    [TestCase(false, true, CheckEligibilityStatus.notEligible, CheckEligibilityStatus.queuedForProcessing)]
+    [TestCase(true, false, CheckEligibilityStatus.notFound, CheckEligibilityStatus.notFound, true)]
     public async Task Given_CachedWorkingFamiliesCheck_MapCheck_Should_RequeueAffectedHistories(
-        bool tiedSubmissionDates, bool hasDeletedEvent, CheckEligibilityStatus cachedStatus, CheckEligibilityStatus expectedStatus)
+        bool tiedSubmissionDates, bool hasDeletedEvent, CheckEligibilityStatus cachedStatus, CheckEligibilityStatus expectedStatus,
+        bool useEcs = false)
     {
+        _configuration["Dwp:UseEcsforChecksWF"] = useEcs ? "true" : "false";
         var request = new CheckEligibilityRequestWorkingFamiliesData
         {
             Type = CheckEligibilityType.WorkingFamilies,
