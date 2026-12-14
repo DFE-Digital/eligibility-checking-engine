@@ -60,6 +60,7 @@ public class CheckingEngineGatewayTests : TestBase.TestBase
     [SetUp]
     public async Task Setup()
     {
+        _fixture.Customize<WorkingFamiliesEvent>(eventFixture => eventFixture.With(item => item.IsDeleted, false));
         var options = TestDbOptions.Create(nameof(CheckingEngineGatewayTests));
 
         _fakeInMemoryDb = new EligibilityCheckContext(options);
@@ -1138,8 +1139,10 @@ public class CheckingEngineGatewayTests : TestBase.TestBase
         dualRunningCheck.AreDatesMatching.Should().BeFalse();
     }
 
-    [Test]
-    public async Task Given_WorkingFamiliesDualRunningIsEnabled_And_UseEcsAsFinalResult_Is_True_Should_Persist_ECS_Result()
+    [TestCase(false, CheckEligibilityStatus.eligible)]
+    [TestCase(true, CheckEligibilityStatus.error)]
+    public async Task Given_WorkingFamiliesDualRunningIsEnabled_And_UseEcsAsFinalResult_Is_True_Should_Persist_ECS_Result(
+        bool eventsTie, CheckEligibilityStatus expectedEceStatus)
     {
         _configuration["WorkingFamiliesDualRunning:RecordNonConflictResults"] = "true";
         _configuration["WorkingFamiliesDualRunning:IsEnabled"] = "true";
@@ -1167,6 +1170,10 @@ public class CheckingEngineGatewayTests : TestBase.TestBase
 
         _fakeInMemoryDb.CheckEligibilities.Add(item);
         _fakeInMemoryDb.WorkingFamiliesEvents.Add(wfEvent);
+        if (eventsTie)
+        {
+            _fakeInMemoryDb.WorkingFamiliesEvents.Add(CreateWorkingFamiliesEvent(item));
+        }
         await _fakeInMemoryDb.SaveChangesAsync();
 
         _moqEcsGateway.Setup(x => x.UseEcsforChecksWF).Returns("true");
@@ -1193,9 +1200,10 @@ public class CheckingEngineGatewayTests : TestBase.TestBase
 
         var dualRunningCheck = await _fakeInMemoryDb.WorkingFamiliesDualRunningChecks
             .SingleAsync(x => x.EligibilityCheckID == item.EligibilityCheckID);
-        dualRunningCheck.ECEStatus.Should().Be(CheckEligibilityStatus.eligible.ToString());
+        dualRunningCheck.ECEStatus.Should().Be(expectedEceStatus.ToString());
         dualRunningCheck.ECSStatus.Should().Be(CheckEligibilityStatus.notEligible.ToString());
-        dualRunningCheck.ECEResponseBody.Should().Contain(wfEvent.ValidityStartDate.ToString("yyyy-MM-dd"));
+        var eceResponse = JsonConvert.DeserializeObject<CheckProcessData>(dualRunningCheck.ECEResponseBody);
+        eceResponse.ValidityStartDate.Should().Be(eventsTie ? null : wfEvent.ValidityStartDate.ToString("yyyy-MM-dd"));
     }
 
     [Test]
@@ -1566,6 +1574,78 @@ public class CheckingEngineGatewayTests : TestBase.TestBase
             item.EligibilityCheckID);
 
         status.Should().Be(CheckEligibilityStatus.eligible);
+    }
+
+    [TestCase(1, CheckEligibilityStatus.eligible)]
+    [TestCase(0, CheckEligibilityStatus.error)]
+    [TestCase(null, CheckEligibilityStatus.error)]
+    public async Task Given_TiedWorkingFamiliesSubmissionDates_Process_Should_UseCreationTime(
+        int? minutesBetweenCreationTimes, CheckEligibilityStatus expectedStatus)
+    {
+        var check = CreateWorkingFamiliesCheck("50012345678");
+        var earlierEvent = CreateWorkingFamiliesEvent(check);
+        earlierEvent.ParentNationalInsuranceNumber = "CD123456A";
+        earlierEvent.CreatedDateTime = minutesBetweenCreationTimes.HasValue ? earlierEvent.SubmissionDate : null;
+        var laterEvent = CreateWorkingFamiliesEvent(check);
+        laterEvent.CreatedDateTime = earlierEvent.CreatedDateTime?.AddMinutes(minutesBetweenCreationTimes.GetValueOrDefault());
+
+        _fakeInMemoryDb.CheckEligibilities.Add(check);
+        _fakeInMemoryDb.WorkingFamiliesEvents.AddRange(earlierEvent, laterEvent);
+        await _fakeInMemoryDb.SaveChangesAsync();
+        _moqEcsGateway.Setup(x => x.UseEcsforChecksWF).Returns("false");
+
+        var (status, _) = await _sut.ProcessCheckAsync(check.EligibilityCheckID);
+
+        status.Should().Be(expectedStatus);
+        var savedCheck = await _fakeInMemoryDb.CheckEligibilities.FindAsync(check.EligibilityCheckID);
+        savedCheck.Status.Should().Be(expectedStatus);
+        if (expectedStatus == CheckEligibilityStatus.error)
+        {
+            JsonConvert.DeserializeObject<CheckProcessData>(savedCheck.CheckData).ValidityStartDate.Should().BeNull();
+        }
+    }
+
+    [Test]
+    public async Task Given_PreviousAmbiguityIsResolved_Process_Should_ReplaceTheErrorWithTheCheckResult()
+    {
+        var check = CreateWorkingFamiliesCheck("50012345678");
+        check.Status = CheckEligibilityStatus.error;
+        var activeEvent = CreateWorkingFamiliesEvent(check);
+        _fakeInMemoryDb.CheckEligibilities.Add(check);
+        _fakeInMemoryDb.WorkingFamiliesEvents.Add(activeEvent);
+        await _fakeInMemoryDb.SaveChangesAsync();
+        _moqEcsGateway.Setup(x => x.UseEcsforChecksWF).Returns("false");
+
+        var (status, _) = await _sut.ProcessCheckAsync(check.EligibilityCheckID);
+
+        status.Should().Be(CheckEligibilityStatus.eligible);
+        var savedCheck = await _fakeInMemoryDb.CheckEligibilities.FindAsync(check.EligibilityCheckID);
+        JsonConvert.DeserializeObject<CheckProcessData>(savedCheck.CheckData).ValidityStartDate
+            .Should().Be(activeEvent.ValidityStartDate.ToString("yyyy-MM-dd"));
+    }
+
+    [Test]
+    public async Task Given_SoftDeletedWorkingFamiliesEvents_Process_Should_IgnoreTheirIdentityAndDates()
+    {
+        var check = CreateWorkingFamiliesCheck("50012345678");
+        var activeEvent = CreateWorkingFamiliesEvent(check);
+        var deletedLatest = CreateWorkingFamiliesEvent(check, validityStartDate: DateTime.Today);
+        deletedLatest.ParentNationalInsuranceNumber = "CD123456A";
+        deletedLatest.IsDeleted = true;
+        var deletedHistory = CreateWorkingFamiliesEvent(check, validityStartDate: DateTime.Today.AddDays(-10));
+        deletedHistory.IsDeleted = true;
+
+        _fakeInMemoryDb.CheckEligibilities.Add(check);
+        _fakeInMemoryDb.WorkingFamiliesEvents.AddRange(deletedLatest, activeEvent, deletedHistory);
+        await _fakeInMemoryDb.SaveChangesAsync();
+        _moqEcsGateway.Setup(x => x.UseEcsforChecksWF).Returns("false");
+
+        var (status, _) = await _sut.ProcessCheckAsync(check.EligibilityCheckID);
+
+        status.Should().Be(CheckEligibilityStatus.eligible);
+        var savedCheck = await _fakeInMemoryDb.CheckEligibilities.FindAsync(check.EligibilityCheckID);
+        JsonConvert.DeserializeObject<CheckProcessData>(savedCheck.CheckData).ValidityStartDate
+            .Should().Be(activeEvent.ValidityStartDate.ToString("yyyy-MM-dd"));
     }
 
     [Test]
@@ -2278,6 +2358,9 @@ public class CheckingEngineGatewayTests : TestBase.TestBase
         {
             WorkingFamiliesEventID = Guid.NewGuid().ToString(),
             EligibilityCode = checkData.EligibilityCode,
+            ChildFirstName = "Alex",
+            ChildLastName = "Smith",
+            ParentFirstName = "Sam",
             ParentNationalInsuranceNumber = checkData.NationalInsuranceNumber,
             ParentLastName = checkData.LastName,
             ChildDateOfBirth = DateTime.ParseExact(checkData.DateOfBirth, "yyyy-MM-dd", CultureInfo.InvariantCulture),

@@ -268,30 +268,40 @@ public class CheckingEngineGateway : ICheckingEngine
         return null;
     }
 
-    private async Task<(WorkingFamiliesEvent?, bool)> Check_Working_Families_EventRecord(string dateOfBirth,
+    private async Task<(WorkingFamiliesEvent? Event, bool GracePeriodEndDateApplied, CheckEligibilityStatus? FailureStatus)>
+        Check_Working_Families_EventRecord(string dateOfBirth,
        string eligibilityCode, string nino, EligibilityCheckContext dbContextFactory = null)
     {
         var context = dbContextFactory ?? _db;
         DateTime checkDob = DateTime.ParseExact(dateOfBirth, "yyyy-MM-dd", CultureInfo.InvariantCulture);
 
         // Check if there is a match on the code
-        var wfRecords = await context.WorkingFamiliesEvents.Where(x =>
-            x.EligibilityCode == eligibilityCode).OrderByDescending(x => x.SubmissionDate).AsNoTracking().ToListAsync();
+        var wfRecords = await context.WorkingFamiliesEvents
+            .Where(x => x.EligibilityCode == eligibilityCode && !x.IsDeleted)
+            .OrderByLatest()
+            .AsNoTracking()
+            .ToListAsync();
 
-        if (wfRecords.Any())
+        if (WorkingFamiliesEventSelection.HasAmbiguousLatestEvent(wfRecords))
         {
-            var latestEvent = wfRecords.FirstOrDefault();
+            return (null, true, CheckEligibilityStatus.error);
+        }
 
+        if (wfRecords.Count > 0)
+        {
+            var latestEvent = wfRecords[0];
             bool isMatch =
                 (latestEvent.ParentNationalInsuranceNumber == nino || latestEvent.PartnerNationalInsuranceNumber == nino)
                 && latestEvent.ChildDateOfBirth == checkDob;
 
             if (isMatch)
             {
-                return WorkingFamiliesCheckHelper.CalculateContiguousChainForCodeFromEvents(wfRecords);
+                var (currentEvent, gracePeriodEndDateApplied) =
+                    WorkingFamiliesCheckHelper.CalculateContiguousChainForCodeFromEvents(wfRecords);
+                return (currentEvent, gracePeriodEndDateApplied, null);
             }
         }
-        return (null, true);
+        return (null, true, CheckEligibilityStatus.notFound);
     }
 
     /// <summary>
@@ -311,7 +321,8 @@ public class CheckingEngineGateway : ICheckingEngine
         WorkingFamiliesEvent? wfEvent = null;
         bool isGracePeriodEndDateApplied = true;
         var source = ProcessEligibilityCheckSource.HMRC;
-        var hashCheckData = JsonConvert.DeserializeObject<CheckProcessData>(check.CheckData);
+        var originalCheckData = check.CheckData;
+        var hashCheckData = JsonConvert.DeserializeObject<CheckProcessData>(originalCheckData);
         var context = dbContextFactory ?? _db;
         var sw = Stopwatch.StartNew();
 
@@ -353,12 +364,20 @@ public class CheckingEngineGateway : ICheckingEngine
             }
             else
             {
-                (wfEvent, isGracePeriodEndDateApplied) = await Check_Working_Families_EventRecord(
+                var (matchedEvent, gracePeriodEndDateApplied, failureStatus) = await Check_Working_Families_EventRecord(
                     checkData.DateOfBirth, checkData.EligibilityCode, checkData.NationalInsuranceNumber, dbContextFactory);
+                wfEvent = matchedEvent;
+                isGracePeriodEndDateApplied = gracePeriodEndDateApplied;
 
-                if (wfEvent == null)
+                if (failureStatus.HasValue)
                 {
-                    check.Status = CheckEligibilityStatus.notFound;
+                    check.Status = failureStatus.Value;
+                }
+
+                if (failureStatus == CheckEligibilityStatus.error)
+                {
+                    _logger.LogWarning("Ambiguous latest Working Families event for eligibility check {CheckId}",
+                        check.EligibilityCheckID);
                 }
 
                 source = ProcessEligibilityCheckSource.HMRC;
@@ -369,7 +388,8 @@ public class CheckingEngineGateway : ICheckingEngine
         }
 
         var processedCheckData = checkData;
-        var hasProcessedEvent = wfEvent != null && check.Status != CheckEligibilityStatus.error && check.Status != CheckEligibilityStatus.notFound;
+        var hasProcessedEvent = wfEvent != null && (source != ProcessEligibilityCheckSource.ECS ||
+            (check.Status != CheckEligibilityStatus.error && check.Status != CheckEligibilityStatus.notFound));
         if (source != ProcessEligibilityCheckSource.ECS && hasProcessedEvent)
         {
             check.Status = WorkingFamiliesCheckHelper.DetermineWorkingFamiliesCodeEligibility(
@@ -395,7 +415,8 @@ public class CheckingEngineGateway : ICheckingEngine
         {
             try
             {
-                var dualRunningRecord = await Process_WorkingFamiliesDualRunningCheck(checkData, check, dbContextFactory);
+                var dualRunningInput = MapCheckDataHelper.MapCheckDataBasedOnType(check.Type, originalCheckData);
+                var dualRunningRecord = await Process_WorkingFamiliesDualRunningCheck(dualRunningInput, check, dbContextFactory);
 
                 if (dualRunningRecord != null)
                 {
@@ -437,7 +458,7 @@ public class CheckingEngineGateway : ICheckingEngine
 
         if (_ecsAdapter.UseEcsforChecksWF == "true")
         {
-            var (wfEvent, isGracePeriodEndDateApplied) =
+            var (wfEvent, isGracePeriodEndDateApplied, failureStatus) =
                 await Check_Working_Families_EventRecord(requestCheckData.DateOfBirth, requestCheckData.EligibilityCode, requestCheckData.NationalInsuranceNumber, dbContextFactory);
 
             var eceResponse = requestCheckData;
@@ -447,14 +468,19 @@ public class CheckingEngineGateway : ICheckingEngine
                 eceResponse = MapCheckDataHelper.BuildCheckProcessedData_WorkingFamilies(wfEvent, isGracePeriodEndDateApplied, eceResponse);
             }
 
-            eceStatus = wfEvent == null
-                  ? CheckEligibilityStatus.notFound
-                  : WorkingFamiliesCheckHelper.DetermineWorkingFamiliesCodeEligibility(
+            if (wfEvent != null)
+            {
+                eceStatus = WorkingFamiliesCheckHelper.DetermineWorkingFamiliesCodeEligibility(
                     check.Source,
                     wfEvent.DiscretionaryValidityStartDate,
                     wfEvent.ValidityEndDate,
                     wfEvent.GracePeriodEndDate,
                     isGracePeriodEndDateApplied);
+            }
+            else
+            {
+                eceStatus = failureStatus ?? CheckEligibilityStatus.error;
+            }
 
             ecsStatus = check.Status;
 

@@ -230,8 +230,7 @@ public class WorkingFamiliesCorrectionGateway : IWorkingFamiliesCorrection
             .ToListAsync(cancellationToken);
 
         var events = await eventQuery
-            .OrderByDescending(x => x.SubmissionDate)
-            .ThenByDescending(x => x.CreatedDateTime)
+            .OrderByLatest()
             .ToListAsync(cancellationToken);
 
         if (summaries.Count == 0 && events.Count == 0)
@@ -245,9 +244,7 @@ public class WorkingFamiliesCorrectionGateway : IWorkingFamiliesCorrection
                 "Correction requires exactly one summary and at least one non-deleted event.");
         }
 
-        if (events.Count > 1 &&
-            events[0].SubmissionDate == events[1].SubmissionDate &&
-            events[0].CreatedDateTime == events[1].CreatedDateTime)
+        if (WorkingFamiliesEventSelection.HasAmbiguousLatestEvent(events))
         {
             throw new WorkingFamiliesCorrectionAmbiguousEventException();
         }

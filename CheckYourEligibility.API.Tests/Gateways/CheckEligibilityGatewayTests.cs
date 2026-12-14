@@ -50,6 +50,7 @@ public class CheckEligibilityGatewayTests : TestBase.TestBase
             ["QueueFsmCheckStandard"] = "notSet",
             ["QueueFsmCheckBulk"] = "notSet",
             ["HashCheckDays"] = "7",
+            ["HashCheckDaysWF"] = "1",
             ["Dwp:UseEcsforChecksWF"] = "false",
             ["HomeOffice:CheckTypes:FreeSchoolMeals"] = "true",
             ["HomeOffice:CheckTypes:EarlyYearPupilPremium"] = "true",
@@ -228,6 +229,45 @@ public class CheckEligibilityGatewayTests : TestBase.TestBase
         result.Status.Should().Be(CheckEligibilityStatus.eligible);
         result.Tier.Should().Be(EligibilityTier.targeted);
         result.EligibilityCheckHashID.Should().Be(hashId);
+    }
+
+    [TestCase(false, false, CheckEligibilityStatus.notFound, CheckEligibilityStatus.notFound)]
+    [TestCase(true, false, CheckEligibilityStatus.notFound, CheckEligibilityStatus.queuedForProcessing)]
+    [TestCase(false, true, CheckEligibilityStatus.notFound, CheckEligibilityStatus.queuedForProcessing)]
+    [TestCase(false, false, CheckEligibilityStatus.error, CheckEligibilityStatus.queuedForProcessing)]
+    public async Task Given_CachedWorkingFamiliesCheck_MapCheck_Should_RequeueAffectedHistories(
+        bool tiedSubmissionDates, bool hasDeletedEvent, CheckEligibilityStatus cachedStatus, CheckEligibilityStatus expectedStatus)
+    {
+        var request = new CheckEligibilityRequestWorkingFamiliesData
+        {
+            Type = CheckEligibilityType.WorkingFamilies,
+            EligibilityCode = "50012345678",
+            NationalInsuranceNumber = "AB123456C",
+            DateOfBirth = "2022-01-01"
+        };
+        var checkData = new CheckProcessData
+        {
+            Type = request.Type,
+            EligibilityCode = request.EligibilityCode,
+            NationalInsuranceNumber = request.NationalInsuranceNumber,
+            DateOfBirth = request.DateOfBirth
+        };
+        var submissionDate = DateTime.UtcNow.Date.AddDays(-5);
+        var firstEvent = _fixture.Create<WorkingFamiliesEvent>();
+        firstEvent.EligibilityCode = request.EligibilityCode;
+        firstEvent.SubmissionDate = submissionDate;
+        firstEvent.IsDeleted = false;
+        var secondEvent = _fixture.Create<WorkingFamiliesEvent>();
+        secondEvent.EligibilityCode = request.EligibilityCode;
+        secondEvent.SubmissionDate = tiedSubmissionDates ? submissionDate : submissionDate.AddDays(1);
+        secondEvent.IsDeleted = hasDeletedEvent;
+        _fakeInMemoryDb.WorkingFamiliesEvents.AddRange(firstEvent, secondEvent);
+        await _hashGateway.Create(checkData, cachedStatus, null, ProcessEligibilityCheckSource.HMRC);
+        await _fakeInMemoryDb.SaveChangesAsync();
+
+        var result = await _sut.MapCheck(request, _fixture.Create<CheckMetaData>());
+
+        result.Status.Should().Be(expectedStatus);
     }
 
     [Test]
