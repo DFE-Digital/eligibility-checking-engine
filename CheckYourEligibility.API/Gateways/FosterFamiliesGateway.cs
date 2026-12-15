@@ -583,6 +583,7 @@ public class FosterFamiliesGateway : IFosterFamilies
             summary.ChildFirstName = fosterChild.FirstName;
             summary.ChildFirstNameTruncated = fosterChild.FirstName.Replace("-", " ").Split(" ").First().ToLower().Trim();
             summary.ChildDateOfBirth = fosterChild.DateOfBirth;
+            summary.GracePeriodEndDate = WorkingFamiliesEventHelper.GetGracePeriodEndDate(summary.LatestSubmissionDate.Value, summary.ValidityEndDate,fosterChild.DateOfBirth);
             summary.ChildPostCode = fosterChild.PostCode;
             summary.LastUpdatedDate = DateTime.UtcNow;
         }
@@ -595,6 +596,7 @@ public class FosterFamiliesGateway : IFosterFamilies
         {
             latestEvent.ChildFirstName = fosterChild.FirstName;
             latestEvent.ChildDateOfBirth = fosterChild.DateOfBirth;
+            summary.GracePeriodEndDate = WorkingFamiliesEventHelper.GetGracePeriodEndDate(summary.LatestSubmissionDate.Value, summary.ValidityEndDate, fosterChild.DateOfBirth);
             latestEvent.ChildPostCode = fosterChild.PostCode;
             latestEvent.ChildLastName = fosterChild.LastName;
         }
