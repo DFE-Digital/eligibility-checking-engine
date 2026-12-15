@@ -1874,6 +1874,52 @@ public class FosterFamiliesGatewayTests : TestBase.TestBase
     }
 
     [Test]
+    public async Task UpdateFosterChild_Should_Recalculate_Grace_Period_End_Date_When_Child_Dob_Changes()
+    {
+        // Arrange
+        var submissionDate = new DateTime(2026, 8, 15);
+        var request = BuildValidRequest(submissionDate);
+        request.FosterChild.ChildDateOfBirth = new DateTime(2023, 11, 15);
+
+        await _sut.CreateFosterFamily(request);
+
+        var fosterChild = await _fakeInMemoryDb.FosterChildren.SingleAsync();
+        var summary = await _fakeInMemoryDb.WorkingFamiliesEventSummaries
+            .SingleAsync(x => x.EligibilityCode == fosterChild.EligibilityCode);
+        var latestEvent = await _fakeInMemoryDb.WorkingFamiliesEvents
+            .SingleAsync(x => x.EligibilityCode == fosterChild.EligibilityCode);
+
+        summary.GracePeriodEndDate.Should().Be(new DateTime(2027, 3, 31));
+
+        _mockWFEventGateway
+            .Setup(g => g.GetWorkingFamiliesEventSummaryRecordByEligibilityCode(fosterChild.EligibilityCode))
+            .ReturnsAsync(summary);
+        _mockWFEventGateway
+            .Setup(g => g.GetLatestWorkingFamiliesEventByEligibilityCode(fosterChild.EligibilityCode))
+            .ReturnsAsync(latestEvent);
+
+        var updateRequest = new UpdateFosterChildRequest
+        {
+            FosterChildRequest = new FosterChildRequest
+            {
+                ChildFirstName = fosterChild.FirstName,
+                ChildLastName = fosterChild.LastName,
+                ChildDateOfBirth = new DateTime(2021, 11, 15),
+                ChildPostCode = fosterChild.PostCode
+            }
+        };
+
+        // Act
+        var result = await _sut.UpdateFosterChild(fosterChild.FosterChildId, 0, updateRequest);
+
+        // Assert
+        var updatedSummary = await _fakeInMemoryDb.WorkingFamiliesEventSummaries
+            .SingleAsync(x => x.EligibilityCode == fosterChild.EligibilityCode);
+        updatedSummary.GracePeriodEndDate.Should().Be(new DateTime(2026, 12, 31));
+        result.GracePeriodEndDate.Should().Be(new DateTime(2026, 12, 31));
+    }
+
+    [Test]
     public async Task UpdateFosterChild_Should_Throw_NotFoundException_When_Child_Does_Not_Exist()
     {
         // Arrange
