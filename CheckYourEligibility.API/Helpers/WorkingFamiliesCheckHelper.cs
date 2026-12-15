@@ -189,18 +189,20 @@ namespace CheckYourEligibility.API.Helpers
         public static bool IsGracePeriodEndDateApplied(DateTime validityStartDate, DateTime validityEndDdate, int eventCount, DateTime childDateOfBirth, DateTime checkDate)
         {
 
-            var firstEventVSDTerm = GetTerms(validityStartDate).Current.Name;
+            var latestEventVSDTerm = GetTerms(validityStartDate).Current;
 
-            var firstEventVEDTerm = GetTerms(validityEndDdate).Current.Name;
+            var latestEventVEDTerm = GetTerms(validityEndDdate).Current;
 
             if (eventCount == 1)
             {
-                // if only one event for child too young exists
-                if (ChildIsTooYoung(childDateOfBirth, checkDate)) return false;
-
                 //or only one event exists and code was never valid
-                if (firstEventVSDTerm == firstEventVEDTerm) return false;
+                if (latestEventVSDTerm.Name == latestEventVEDTerm.Name) return false;
+                      
             }
+
+            // if child too young for next term
+            if (ChildIsTooYoung(childDateOfBirth, latestEventVEDTerm.StartDate)) return false;
+
             return true;
         }
 
