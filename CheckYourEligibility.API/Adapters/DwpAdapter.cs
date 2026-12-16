@@ -34,7 +34,6 @@ public class DwpAdapter : IDwpAdapter
     private readonly string _DWP_ApiTokenUrl;
     private readonly string _DWP_ApiClientId;
     private readonly string _DWP_ApiSecret;
-    private readonly X509Certificate2 _DWP_ApiCertificate;
     private readonly string _DWP_ApiAccessLevel;
     private readonly string _DWP_ApiContext;
 
@@ -42,13 +41,10 @@ public class DwpAdapter : IDwpAdapter
     private readonly string _DWP_ApiInstigatingUserId;
     private readonly string _DWP_ApiPolicyId;
 
-    private readonly double _DWP_UniversalCreditThreshhold_2;
-    private readonly double _DWP_UniversalCreditThreshhold_3;
     private readonly HttpClient _httpClient;
 
     private readonly ILogger _logger;
     private readonly string _UseEcsforChecks;
-    private bool _ran;
     private string _token;
     private DateTime _tokenExpiry;
 
@@ -76,8 +72,8 @@ public class DwpAdapter : IDwpAdapter
 
     public async Task<CAPIClaimResponseBase> GetCitizenClaims(string guid, string effectiveFromDate, string effectiveToDate,
         CheckEligibilityType type, string correlationId, EligibilityPolicy eligibilityPolicy)
-    {  
-        
+    {
+
         string  uri =
            $"{_DWP_ApiHost}/v2/citizens/{guid}/claims?benefitType=pensions_credit,universal_credit,employment_support_allowance_income_based,income_support,job_seekers_allowance_income_based";
 
@@ -88,7 +84,7 @@ public class DwpAdapter : IDwpAdapter
             string token = await GetToken();
 
             _logger.LogInformation("Dwp claim before token");
-         
+
             var requestMessage = new HttpRequestMessage(HttpMethod.Get, uri);
             requestMessage.Headers.Authorization =
                 new AuthenticationHeaderValue("Bearer", token);
@@ -102,7 +98,6 @@ public class DwpAdapter : IDwpAdapter
             var responseBody = await response.Content.ReadAsStringAsync();
             _logger.LogInformation("Dwp claim after request");
             _logger.LogInformation("Dwp " + response.StatusCode.ToString());
-            _logger.LogInformation("Dwp " + responseBody);
 
 
             var capiClaimResponse = new CAPIClaimResponseBase {
@@ -111,10 +106,10 @@ public class DwpAdapter : IDwpAdapter
                 RequestBody = string.Empty,
                 ResponseBody = responseBody
             };
-          
+
             // if claims found for citizen
             if (response.IsSuccessStatusCode)
-            {               
+            {
                 var claims = JsonConvert.DeserializeObject<DwpClaimsResponse>(responseBody);
                 var (isEntitled, eligibilityTier) = CheckBenefitEntitlement(guid, claims, type, eligibilityPolicy);
 
@@ -132,15 +127,14 @@ public class DwpAdapter : IDwpAdapter
                 // NotFound claim results get resolved to notEligible in the gateway
                 capiClaimResponse.ResponseCode = HttpStatusCode.NotFound;
                 capiClaimResponse.EligibilityTier = eligibilityTier;
-              
+
                 return capiClaimResponse;
-  
+
             }
 
             // CAPI returns a non-successful code
             _logger.LogWarning(
-                "Get CAPI citizen claim failed. uri:-{Uri} Response:- {StatusCode}",
-                _httpClient.BaseAddress + uri,
+                "Get CAPI citizen claim failed. Response: {StatusCode}",
                 response.StatusCode);
 
             var capiResponseCode =
@@ -157,10 +151,7 @@ public class DwpAdapter : IDwpAdapter
         }
         catch (Exception ex)
         {
-            string errorMessage =
-                $"ECE failed to POST to CAPI. uri:-{_httpClient.BaseAddress}{uri}";
-
-            _logger.LogError(ex, errorMessage);
+            _logger.LogError("CAPI citizen claim request failed. Exception type: {ExceptionType}", ex.GetType().Name);
 
             return new CAPIClaimResponseBase
             {
@@ -279,7 +270,7 @@ public class DwpAdapter : IDwpAdapter
 
             if (entitled)
             {
-                _logger.LogInformation($"Dwp {DwpBenefitType.universal_credit} found for CitizenId:-{citizenId}");
+                _logger.LogInformation("Dwp {BenefitType} found", DwpBenefitType.universal_credit);
                 return true;
             }
         }
@@ -293,7 +284,7 @@ public class DwpAdapter : IDwpAdapter
                                                       && x.attributes.endDate.IsNullOrEmpty());
         if (benefit != null)
         {
-            _logger.LogInformation($"Dwp {benefitType} found for CitizenId:-{citizenId}");
+            _logger.LogInformation("Dwp {BenefitType} found", benefitType);
 
             return true;
         }
@@ -372,7 +363,7 @@ public class DwpAdapter : IDwpAdapter
 
             // Handle unexpected error responses
             string errorMessage = $"CAPI failed to match citizen. URI: {uri} | Response: {response.StatusCode}";
-            _logger.LogWarning(errorMessage);
+            _logger.LogWarning("CAPI failed to match citizen. Response: {StatusCode}", response.StatusCode);
             citizenResponse.CheckEligibilityStatus = CheckEligibilityStatus.error;
             citizenResponse.ErrorCode = "STE10";
             citizenResponse.Reason = errorMessage;
@@ -380,8 +371,7 @@ public class DwpAdapter : IDwpAdapter
         }
         catch (Exception ex)
         {
-            string errorMessage = $"Exception occurred while calling CAPI citizen match endpoint. URI: {uri}";
-            _logger.LogError(ex, errorMessage);
+            _logger.LogError("CAPI citizen match request failed. Exception type: {ExceptionType}", ex.GetType().Name);
             citizenResponse.CAPIEndpoint = uri;
             citizenResponse.CheckEligibilityStatus = CheckEligibilityStatus.error;
             citizenResponse.ErrorCode = "STE11";
@@ -407,7 +397,7 @@ public class DwpAdapter : IDwpAdapter
 
         var formData = new FormUrlEncodedContent(parameters);
 
-        var response = await _httpClient.PostAsync(uri, formData);  
+        var response = await _httpClient.PostAsync(uri, formData);
 
         var responseData =
             JsonConvert.DeserializeObject<JwtBearer>(response.Content.ReadAsStringAsync().Result);

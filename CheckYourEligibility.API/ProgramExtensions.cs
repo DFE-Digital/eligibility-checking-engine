@@ -79,30 +79,55 @@ public static class ProgramExtensions
     }
 
 
-    private static bool ByPassCertErrorsForTestPurposesDoNotDoThisInTheWild(
-        HttpRequestMessage httpRequestMsg,
-        X509Certificate2 certificate,
-        X509Chain x509Chain,
-        SslPolicyErrors policyErrors)
-    {
-        return true;
-    }
     public static IServiceCollection AddExternalServices(this IServiceCollection services, IConfiguration configuration)
     {
+        var monitorDwpCertificateErrors = configuration.GetValue<bool>("Dwp:MonitorServerCertificateErrors");
 
-
-        // Register HttpClient normally
         services.AddHttpClient("Dwp", client =>
         {
             client.BaseAddress = new Uri(configuration["Dwp:BaseUrl"]);
-        }).ConfigurePrimaryHttpMessageHandler(() =>
+        }).RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(sp =>
         {
-
             var privateKeyBytes = Convert.FromBase64String(configuration["Dwp:ApiCertificate"]);
             var cert = new X509Certificate2(privateKeyBytes, (string)null, X509KeyStorageFlags.MachineKeySet);
             var handler = new HttpClientHandler();
             handler.ClientCertificates.Add(cert);
-            handler.ServerCertificateCustomValidationCallback = ByPassCertErrorsForTestPurposesDoNotDoThisInTheWild;
+            if (monitorDwpCertificateErrors)
+            {
+                var logger = sp.GetRequiredService<ILoggerFactory>().CreateLogger("DwpTls");
+                logger.LogWarning("DWP TLS certificate monitoring is enabled; invalid server certificates will be accepted.");
+                bool MonitorServerCertificate(HttpRequestMessage request, X509Certificate2? certificate, X509Chain? chain, SslPolicyErrors errors)
+                {
+                    if (errors != SslPolicyErrors.None)
+                    {
+                        logger.LogWarning("DWP TLS server certificate validation failed: {TlsPolicyErrors}. The connection was allowed in monitoring mode.", errors);
+                        if (chain == null)
+                        {
+                            logger.LogWarning("DWP TLS server certificate chain details are unavailable.");
+                        }
+                        else
+                        {
+                            var chainStatuses = string.Join(", ", chain.ChainStatus.Select(status => status.Status).DefaultIfEmpty(X509ChainStatusFlags.NoError));
+                            logger.LogWarning("DWP TLS server certificate chain has {ChainElementCount} elements. Overall chain status: {ChainStatus}.",
+                                chain.ChainElements.Count, chainStatuses);
+
+                            for (var index = 0; index < chain.ChainElements.Count; index++)
+                            {
+                                var element = chain.ChainElements[index];
+                                var statuses = string.Join(", ", element.ChainElementStatus.Select(status => status.Status).DefaultIfEmpty(X509ChainStatusFlags.NoError));
+                                logger.LogWarning(
+                                    "DWP TLS certificate chain element {ChainIndex}: thumbprint {Thumbprint}, valid from {ValidFromUtc:O} to {ValidToUtc:O}, status {ChainElementStatus}.",
+                                    index, element.Certificate.Thumbprint, element.Certificate.NotBefore.ToUniversalTime(),
+                                    element.Certificate.NotAfter.ToUniversalTime(), statuses);
+                            }
+                        }
+                    }
+
+                    return true;
+                }
+
+                handler.ServerCertificateCustomValidationCallback = MonitorServerCertificate;
+            }
             return handler;
         })
     .AddPolicyHandler((sp, msg) =>
