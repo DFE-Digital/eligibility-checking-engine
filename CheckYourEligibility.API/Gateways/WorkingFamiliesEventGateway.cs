@@ -70,7 +70,7 @@ public class WorkingFamiliesEventGateway : IWorkingFamiliesEvent
         string dern, string excludeHmrcId, DateTime validityStart, DateTime validityEnd)
     {
         return await _db.WorkingFamiliesEvents
-            .Where(e => e.EligibilityCode.Trim() == dern.Trim()
+            .Where(e => e.EligibilityCode == dern
                      && e.HMRCEligibilityEventId != excludeHmrcId
                      && !e.IsDeleted
                      && e.ValidityStartDate < validityEnd
