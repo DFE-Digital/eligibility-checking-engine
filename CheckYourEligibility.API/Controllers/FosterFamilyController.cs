@@ -155,7 +155,7 @@ public class FosterFamilyController : BaseController
                 Title = "An unexpected error occurred while creating the foster family."
             }
                 ]
-            });           
+            });
         }
     }
 
@@ -322,7 +322,7 @@ public class FosterFamilyController : BaseController
     [HttpGet("/foster-family/search")]
     [Authorize(Policy = PolicyNames.RequireLaOrMatOrSchoolScope)]
     public async Task<ActionResult> SearchFosterFamilies(
-    [FromQuery] int pageNumber, [FromQuery] int pageSize, [FromQuery] string ninoFilter = "", [FromQuery] string status = "")
+    [FromQuery] int pageNumber, [FromQuery] int pageSize, [FromQuery] string ninoFilter = "", [FromQuery] string status = "", [FromQuery] bool ignorePagination = false)
     {
         try
         {
@@ -337,7 +337,8 @@ public class FosterFamilyController : BaseController
                 PageNumber = pageNumber,
                 PageSize = pageSize,
                 NINOFilter = ninoFilter,
-                Status = status
+                Status = status,
+                IgnorePagination = ignorePagination
             };
 
             var response = await _searchFosterFamilies.Execute(request, localAuthorityId.Value);

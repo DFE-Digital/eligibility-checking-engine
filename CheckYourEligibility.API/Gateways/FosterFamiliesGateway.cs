@@ -339,7 +339,7 @@ public class FosterFamiliesGateway : IFosterFamilies
                 x.FosterCarer.NationalInsuranceNumber == ninoFilter ||
                 x.FosterCarer.PartnerNationalInsuranceNumber == ninoFilter);
         }
-  
+
         if (!string.IsNullOrWhiteSpace(request.Status))
         {
             baseQuery = baseQuery.Where(x => x.Status == request.Status);
@@ -359,11 +359,11 @@ public class FosterFamiliesGateway : IFosterFamilies
                 ValidityEndDate = x.WorkingFamiliesEventSummary.ValidityEndDate,
                 GracePeriodEndDate = x.WorkingFamiliesEventSummary.GracePeriodEndDate.Value,
                 IsGracePeriodEndDateApplied = x.WorkingFamiliesEventSummary.GracePeriodEndDateApplied,
-                Status = x.Status  
+                Status = x.Status
             })
             .AsNoTracking()
             .ToListAsync();
-               
+
         var totalRecords = records.Count;
         var maxPage = totalRecords == 0 ? 1 : (int)Math.Ceiling(totalRecords / (double)pageSize);
         if (pageNumber > maxPage) { pageNumber = maxPage; }
@@ -395,7 +395,7 @@ public class FosterFamiliesGateway : IFosterFamilies
             );
         }
 
-        var results = records
+        var sortedRecords = records
             .OrderBy(item => item.ReconfirmationProperties.Status switch
             {
                 ReconfirmationStatus.Overdue => 0,
@@ -405,10 +405,14 @@ public class FosterFamiliesGateway : IFosterFamilies
                 _ => 4
             })
             .ThenByDescending(item => item.ValidityEndDate)
-            .ThenBy(item => item.EligibilityCode)
-            .Skip((pageNumber - 1) * pageSize)
-            .Take(pageSize)
-            .ToList();
+            .ThenBy(item => item.EligibilityCode);
+
+        var results = request.IgnorePagination
+            ? sortedRecords.ToList()
+            : sortedRecords
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToList();
 
         return new FosterFamiliesSearchResponse
         {
@@ -541,7 +545,8 @@ public class FosterFamiliesGateway : IFosterFamilies
         return await GetFosterChild(fosterChild.FosterChildId, localAuthorityId, true);
     }
 
-    public async Task<FosterChildResponse> UpdateStatusFosterChild(Guid fosterChildId, int localAuthorityId, string status) {
+    public async Task<FosterChildResponse> UpdateStatusFosterChild(Guid fosterChildId, int localAuthorityId, string status)
+    {
 
         var fosterChild = await _db.FosterChildren
           .SingleOrDefaultAsync(x => x.FosterChildId == fosterChildId && x.FosterCarer.LocalAuthorityID == localAuthorityId);
@@ -583,7 +588,7 @@ public class FosterFamiliesGateway : IFosterFamilies
             summary.ChildFirstName = fosterChild.FirstName;
             summary.ChildFirstNameTruncated = fosterChild.FirstName.Replace("-", " ").Split(" ").First().ToLower().Trim();
             summary.ChildDateOfBirth = fosterChild.DateOfBirth;
-            summary.GracePeriodEndDate = WorkingFamiliesEventHelper.GetGracePeriodEndDate(summary.LatestSubmissionDate.Value, summary.ValidityEndDate,fosterChild.DateOfBirth);
+            summary.GracePeriodEndDate = WorkingFamiliesEventHelper.GetGracePeriodEndDate(summary.LatestSubmissionDate.Value, summary.ValidityEndDate, fosterChild.DateOfBirth);
             summary.ChildPostCode = fosterChild.PostCode;
             summary.LastUpdatedDate = DateTime.UtcNow;
         }

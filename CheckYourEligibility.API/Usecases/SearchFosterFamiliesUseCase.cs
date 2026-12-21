@@ -29,7 +29,7 @@ public class SearchFosterFamiliesUseCase : ISearchFosterFamiliesUseCase
             throw new ValidationException(FosterFamilyValidationMessages.InvalidPageNumber);
         }
 
-        if(request.PageSize <= 0 || request.PageSize > 10)
+        if (request.PageSize <= 0 || request.PageSize > 10)
         {
             throw new ValidationException(FosterFamilyValidationMessages.InvalidPageSize);
         }
